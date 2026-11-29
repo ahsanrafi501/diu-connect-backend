@@ -1,13 +1,32 @@
 import express from 'express';
 import { handleError, notFound } from './middleware/errors.js';
 
-export const app = express();
-app.disable('x-powered-by');
-app.use(express.json({ limit: '64kb' }));
+export function createApp(checkDatabase?: () => Promise<void>) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '64kb' }));
 
-app.get('/health', (_request, response) => {
-  response.status(200).json({ status: 'ok' });
-});
+  app.get('/health', (_request, response) => {
+    response.status(200).json({ status: 'ok' });
+  });
 
-app.use(notFound);
-app.use(handleError);
+  app.get('/ready', async (_request, response) => {
+    if (checkDatabase) {
+      try {
+        await checkDatabase();
+        response.status(200).json({ status: 'ready' });
+        return;
+      } catch {
+        // A failed probe is reported through the status without exposing connection details.
+      }
+    }
+
+    response.status(503).json({ status: 'not_ready' });
+  });
+
+  app.use(notFound);
+  app.use(handleError);
+  return app;
+}
+
+export const app = createApp();

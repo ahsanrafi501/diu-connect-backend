@@ -26,13 +26,19 @@ Create an empty PostgreSQL database, copy `.env.example` to `.env`, and set
 
 ```sh
 npm run db:migrate
-npm run db:generate
+npm run dev
 ```
 
 The first migration creates the `Account` table and enforces one account per
 normalized `@diu.edu.bd` email. It stores a password hash and the time email
 verification completed. Registration and login routes are not connected to
 the database yet.
+
+Open `http://localhost:4000/ready` to check whether the API can reach
+PostgreSQL and read the migrated `Account` table. It returns HTTP 503 if
+the database URL is missing, PostgreSQL is unavailable, or the migration
+has not been applied. The `/health` route still checks only whether the
+HTTP server responds.
 
 ## Run the HTTP checks
 
