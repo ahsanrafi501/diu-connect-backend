@@ -2,27 +2,40 @@ import 'dotenv/config';
 import { createApp } from './app.js';
 import { createDatabase } from './config/database.js';
 import { readConfig } from './config/env.js';
+import { createRedis } from './config/redis.js';
 
-const { port, databaseUrl } = readConfig();
+const { port, databaseUrl, redisUrl } = readConfig();
 const database = databaseUrl ? createDatabase(databaseUrl) : undefined;
-const checkDatabase = database
+const redis = redisUrl ? createRedis(redisUrl) : undefined;
+let stopping = false;
+
+if (redis) {
+  void redis.connect().catch(() => {
+    if (!stopping) console.error('Redis connection could not be established');
+  });
+}
+
+const checkReadiness = database && redis
   ? async () => {
-      await database.$queryRaw`SELECT "id" FROM "Account" LIMIT 0`;
+      if (!redis.isReady) throw new Error('Redis is not ready');
+      await Promise.all([
+        database.$queryRaw`SELECT "id" FROM "Account" LIMIT 0`,
+        redis.ping(),
+      ]);
     }
   : undefined;
-const app = createApp(checkDatabase);
+
+const app = createApp(checkReadiness);
 const server = app.listen(port, () => {
   console.log(`DIU Connect API listening on port ${port}`);
 });
-
-let stopping = false;
 
 function shutdown() {
   if (stopping) return;
   stopping = true;
 
   const deadline = setTimeout(() => {
-    console.error('HTTP shutdown timed out');
+    console.error('API shutdown timed out');
     server.closeAllConnections();
     process.exit(1);
   }, 10_000);
@@ -33,6 +46,8 @@ function shutdown() {
       console.error('HTTP shutdown failed', error);
       process.exitCode = 1;
     }
+
+    if (redis?.isOpen) redis.destroy();
 
     void Promise.resolve()
       .then(() => database?.$disconnect())

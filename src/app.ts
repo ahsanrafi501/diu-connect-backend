@@ -1,7 +1,7 @@
 import express from 'express';
 import { handleError, notFound } from './middleware/errors.js';
 
-export function createApp(checkDatabase?: () => Promise<void>) {
+export function createApp(checkReadiness?: () => Promise<void>) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
@@ -11,9 +11,9 @@ export function createApp(checkDatabase?: () => Promise<void>) {
   });
 
   app.get('/ready', async (_request, response) => {
-    if (checkDatabase) {
+    if (checkReadiness) {
       try {
-        await checkDatabase();
+        await checkReadiness();
         response.status(200).json({ status: 'ready' });
         return;
       } catch {

@@ -14,5 +14,13 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
     }
   }
 
-  return { port, databaseUrl };
+  const redisUrl = env.REDIS_URL?.trim() || undefined;
+  if (redisUrl) {
+    const url = URL.parse(redisUrl);
+    if (!url?.hostname || (url.protocol !== 'redis:' && url.protocol !== 'rediss:')) {
+      throw new Error('REDIS_URL must be a Redis connection URL.');
+    }
+  }
+
+  return { port, databaseUrl, redisUrl };
 }

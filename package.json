@@ -25,6 +25,7 @@
     "bcryptjs": "^3.0.3",
     "dotenv": "^17.4.2",
     "express": "^5.1.0",
+    "redis": "^5.12.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
