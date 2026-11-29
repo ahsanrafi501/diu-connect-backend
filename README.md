@@ -2,7 +2,7 @@
 
 DIU Connect is a software engineering final-year project for the Daffodil International University community. It connects students, alumni, and faculty around collaboration projects and career opportunities.
 
-This repository starts with project documentation and Git configuration. The backend uses TypeScript, Express, Prisma, PostgreSQL, and Redis. The frontend will have its own repository.
+This repository contains the TypeScript and Express backend and its Prisma schema for PostgreSQL. Redis will support temporary verification state. The frontend has its own repository.
 
 ## Run the API
 
@@ -18,6 +18,21 @@ Set the `PORT` environment variable to use another port.
 
 For example, run `PORT=4001 npm run dev` and open
 `http://localhost:4001/health`. The server rejects invalid ports before listening.
+
+## Set up the account database
+
+Create an empty PostgreSQL database, copy `.env.example` to `.env`, and set
+`DATABASE_URL` to your database connection string. Then run:
+
+```sh
+npm run db:migrate
+npm run db:generate
+```
+
+The first migration creates the `Account` table and enforces one account per
+normalized `@diu.edu.bd` email. It stores a password hash and the time email
+verification completed. Registration and login routes are not connected to
+the database yet.
 
 ## Run the HTTP checks
 
