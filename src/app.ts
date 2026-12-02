@@ -1,7 +1,9 @@
 import express from 'express';
+import { createRegistrationHandler } from './auth/registration-controller.js';
+import type { Register } from './auth/registration-service.js';
 import { handleError, notFound } from './middleware/errors.js';
 
-export function createApp(checkReadiness?: () => Promise<void>) {
+export function createApp(checkReadiness?: () => Promise<void>, register?: Register) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
@@ -23,6 +25,8 @@ export function createApp(checkReadiness?: () => Promise<void>) {
 
     response.status(503).json({ status: 'not_ready' });
   });
+
+  app.post('/api/v1/auth/register', createRegistrationHandler(register));
 
   app.use(notFound);
   app.use(handleError);

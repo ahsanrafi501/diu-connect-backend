@@ -31,6 +31,21 @@ test('unknown routes return a JSON error', async () => {
   assert.equal((await response.json()).error.code, 'NOT_FOUND');
 });
 
+test('registration validates its body and reports unavailable dependencies safely', async () => {
+  for (const [email, status, code] of [
+    ['student@example.com', 400, 'INVALID_REGISTRATION'],
+    ['student@diu.edu.bd', 503, 'REGISTRATION_UNAVAILABLE'],
+  ]) {
+    const response = await fetch(baseUrl + '/api/v1/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: 'a valid test password' }),
+    });
+    assert.equal(response.status, status);
+    assert.equal((await response.json()).error.code, code);
+  }
+});
+
 for (const [label, body, status, code] of [
   ['malformed JSON', '{"incomplete":', 400, 'INVALID_JSON'],
   ['oversized JSON', JSON.stringify({ text: 'x'.repeat(65536) }), 413, 'PAYLOAD_TOO_LARGE'],

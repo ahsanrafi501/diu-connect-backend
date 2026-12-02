@@ -32,8 +32,8 @@ npm run dev
 
 The first migration creates the `Account` table and enforces one account per
 normalized `@diu.edu.bd` email. It stores a password hash and the time email
-verification completed. Registration and login routes are not connected to
-the database yet.
+verification completed. The registration endpoint checks this table before
+issuing a challenge. Account creation happens after email verification.
 
 Open `http://localhost:4000/ready` to check whether the API can read the
 migrated `Account` table and get a response from Redis. It returns HTTP 503
@@ -47,6 +47,12 @@ For local development, an unauthenticated SMTP capture server can listen on
 `127.0.0.1:1025`. For an authenticated SMTP relay, set both `SMTP_USER` and
 `SMTP_PASSWORD`. The transport uses TLS immediately on port 465 and requires
 STARTTLS for other remote, authenticated, or production connections.
+
+Set `EMAIL_VERIFICATION_SECRET` to a unique value generated with
+`openssl rand -hex 32`. With PostgreSQL, Redis and SMTP configured, send a JSON
+body containing `email` and `password` to `POST /api/v1/auth/register`.
+The API returns HTTP 202 with `data.registrationId`. Email verification and
+login endpoints are still pending.
 
 ## Run the HTTP checks
 

@@ -1,3 +1,4 @@
+import { createSecretKey } from 'node:crypto';
 import { z } from 'zod';
 
 function readPort(value: string, name: string): number {
@@ -58,5 +59,13 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
     }
   }
 
-  return { port, databaseUrl, redisUrl, smtp: readSmtpConfig(env) };
+  const verificationSecret = env.EMAIL_VERIFICATION_SECRET?.trim();
+  if (verificationSecret && !/^[a-fA-F0-9]{64}$/.test(verificationSecret)) {
+    throw new Error('EMAIL_VERIFICATION_SECRET must be 32 random bytes encoded as 64 hex characters.');
+  }
+  const verificationKey = verificationSecret
+    ? createSecretKey(Buffer.from(verificationSecret, 'hex'))
+    : undefined;
+
+  return { port, databaseUrl, redisUrl, smtp: readSmtpConfig(env), verificationKey };
 }

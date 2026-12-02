@@ -1,10 +1,13 @@
 import 'dotenv/config';
 import { createApp } from './app.js';
+import { createRegistrationService } from './auth/registration-service.js';
+import { VerificationChallengeStore } from './auth/verification-challenge-store.js';
+import { createVerificationMailer } from './auth/verification-mailer.js';
 import { createDatabase } from './config/database.js';
 import { readConfig } from './config/env.js';
 import { createRedis } from './config/redis.js';
 
-const { port, databaseUrl, redisUrl } = readConfig();
+const { port, databaseUrl, redisUrl, smtp, verificationKey } = readConfig();
 const database = databaseUrl ? createDatabase(databaseUrl) : undefined;
 const redis = redisUrl ? createRedis(redisUrl) : undefined;
 let stopping = false;
@@ -25,7 +28,22 @@ const checkReadiness = database && redis
     }
   : undefined;
 
-const app = createApp(checkReadiness);
+const register = database && redis && smtp && verificationKey
+  ? createRegistrationService({
+      challenges: new VerificationChallengeStore(redis),
+      verificationKey,
+      async hasVerifiedAccount(email) {
+        const account = await database.account.findUnique({
+          where: { email },
+          select: { emailVerifiedAt: true },
+        });
+        return Boolean(account?.emailVerifiedAt);
+      },
+      sendVerificationCode: createVerificationMailer(smtp).sendVerificationCode,
+    })
+  : undefined;
+
+const app = createApp(checkReadiness, register);
 const server = app.listen(port, () => {
   console.log(`DIU Connect API listening on port ${port}`);
 });

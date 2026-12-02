@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import type { createRedis } from '../config/redis.js';
 import { verificationCodeLifetimeSeconds } from './verification-code.js';
 
 const maximumAttempts = 5;
+const registrationCooldownSeconds = 60;
 
 const consumeChallengeScript = `
   local value = redis.call('GET', KEYS[1])
@@ -30,6 +32,16 @@ type PendingRegistration = {
 export class VerificationChallengeStore {
   constructor(private readonly redis: ReturnType<typeof createRedis>) {}
 
+  async reserveRegistration(email: string): Promise<boolean> {
+    const emailDigest = createHash('sha256').update(email).digest('hex');
+    const result = await this.redis.set(
+      `diu-connect:registration-cooldown:${emailDigest}`,
+      '1',
+      { condition: 'NX', expiration: { type: 'EX', value: registrationCooldownSeconds } },
+    );
+    return result === 'OK';
+  }
+
   async create(
     challengeId: string,
     codeDigest: string,
@@ -50,6 +62,10 @@ export class VerificationChallengeStore {
       arguments: [submittedDigest, String(maximumAttempts)],
     });
     return typeof result === 'string' ? (JSON.parse(result) as PendingRegistration) : null;
+  }
+
+  async discard(challengeId: string): Promise<void> {
+    await this.redis.del(this.key(challengeId));
   }
 
   private key(challengeId: string): string {
