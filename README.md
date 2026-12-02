@@ -40,6 +40,14 @@ migrated `Account` table and get a response from Redis. It returns HTTP 503
 if either service is unavailable or the migration has not been applied.
 The `/health` route checks only whether the HTTP server responds.
 
+## Configure verification email
+
+Set `SMTP_HOST`, `SMTP_PORT`, and `MAIL_FROM` to configure Nodemailer.
+For local development, an unauthenticated SMTP capture server can listen on
+`127.0.0.1:1025`. For an authenticated SMTP relay, set both `SMTP_USER` and
+`SMTP_PASSWORD`. The transport uses TLS immediately on port 465 and requires
+STARTTLS for other remote, authenticated, or production connections.
+
 ## Run the HTTP checks
 
 Run `npm test` to compile the backend and check its HTTP responses. The tests

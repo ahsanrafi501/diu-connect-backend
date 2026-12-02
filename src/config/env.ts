@@ -1,10 +1,46 @@
-export function readConfig(env: NodeJS.ProcessEnv = process.env) {
-  const rawPort = env.PORT ?? '4000';
-  const port = Number(rawPort);
+import { z } from 'zod';
 
-  if (!/^\d+$/.test(rawPort) || !Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error('PORT must be an integer between 1 and 65535.');
+function readPort(value: string, name: string): number {
+  const port = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`${name} must be an integer between 1 and 65535.`);
   }
+  return port;
+}
+
+export type SmtpConfig = {
+  host: string;
+  port: number;
+  from: string;
+  secure: boolean;
+  requireTls: boolean;
+  auth?: { user: string; pass: string };
+};
+
+function readSmtpConfig(env: NodeJS.ProcessEnv): SmtpConfig | undefined {
+  const host = env.SMTP_HOST?.trim().toLowerCase();
+  const from = env.MAIL_FROM?.trim();
+  const user = env.SMTP_USER?.trim();
+  const pass = env.SMTP_PASSWORD;
+  if (!host && !from && !user && !pass && env.SMTP_PORT === undefined) return undefined;
+
+  if (!host || !from || !z.email().max(254).safeParse(from).success) {
+    throw new Error('Configure SMTP_HOST and a valid MAIL_FROM address together.');
+  }
+  if (Boolean(user) !== Boolean(pass)) {
+    throw new Error('Configure SMTP_USER and SMTP_PASSWORD together.');
+  }
+
+  const port = readPort(env.SMTP_PORT ?? '587', 'SMTP_PORT');
+  const secure = port === 465;
+  const auth = user && pass ? { user, pass } : undefined;
+  const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  const requireTls = !secure && (!isLocal || auth !== undefined || env.NODE_ENV === 'production');
+  return { host, port, from, secure, requireTls, auth };
+}
+
+export function readConfig(env: NodeJS.ProcessEnv = process.env) {
+  const port = readPort(env.PORT ?? '4000', 'PORT');
 
   const databaseUrl = env.DATABASE_URL?.trim() || undefined;
   if (databaseUrl) {
@@ -22,5 +58,5 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
     }
   }
 
-  return { port, databaseUrl, redisUrl };
+  return { port, databaseUrl, redisUrl, smtp: readSmtpConfig(env) };
 }

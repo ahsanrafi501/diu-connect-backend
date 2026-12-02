@@ -1,6 +1,6 @@
 import type { createRedis } from '../config/redis.js';
+import { verificationCodeLifetimeSeconds } from './verification-code.js';
 
-const challengeLifetimeSeconds = 600;
 const maximumAttempts = 5;
 
 const consumeChallengeScript = `
@@ -38,7 +38,7 @@ export class VerificationChallengeStore {
     const result = await this.redis.set(
       this.key(challengeId),
       JSON.stringify({ codeDigest, registration, attempts: 0 }),
-      { condition: 'NX', expiration: { type: 'EX', value: challengeLifetimeSeconds } },
+      { condition: 'NX', expiration: { type: 'EX', value: verificationCodeLifetimeSeconds } },
     );
     return result === 'OK';
   }

@@ -1,5 +1,7 @@
 import { createHmac, randomInt, timingSafeEqual, type KeyObject } from 'node:crypto';
 
+export const verificationCodeLifetimeSeconds = 600;
+
 const verificationCodePattern = /^[0-9]{6}$/;
 const digestPattern = /^[a-f0-9]{64}$/;
 
