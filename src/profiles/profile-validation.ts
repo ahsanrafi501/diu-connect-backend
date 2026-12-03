@@ -1,0 +1,21 @@
+import { z } from 'zod';
+
+export const profilePatch = z.strictObject({
+  expectedVersion: z.number().int().min(0).max(2_147_483_646),
+  displayName: z.string().trim().min(2).max(100).optional(),
+  headline: z.string().trim().min(1).max(160).nullable().optional(),
+  bio: z.string().trim().min(1).max(3000).nullable().optional(),
+  availabilityHours: z.number().min(0).max(168).multipleOf(0.01).nullable().optional(),
+  portfolioUrl: z.string().trim().max(2048).pipe(z.httpUrl()).nullable().optional(),
+  visibility: z.enum(['MEMBERS', 'CONNECTIONS', 'PRIVATE']).optional(),
+  skillIds: z.array(z.uuid()).max(0).optional(),
+  interestIds: z.array(z.uuid()).max(0).optional(),
+}).superRefine(({ expectedVersion, skillIds, interestIds, ...fields }, context) => {
+  if (expectedVersion === 0 && fields.displayName === undefined) {
+    context.addIssue({ code: 'custom', path: ['displayName'], message: 'A display name is required to create a profile.' });
+  } else if (Object.values(fields).every((value) => value === undefined)) {
+    context.addIssue({ code: 'custom', message: 'Provide at least one profile field to update.' });
+  }
+});
+
+export type ProfilePatch = z.infer<typeof profilePatch>;

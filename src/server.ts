@@ -11,6 +11,7 @@ import { createVerificationMailer } from './auth/verification-mailer.js';
 import { createDatabase } from './config/database.js';
 import { readConfig } from './config/env.js';
 import { createRedis } from './config/redis.js';
+import { ProfileRepository } from './profiles/profile-repository.js';
 
 const { port, databaseUrl, redisUrl, smtp, verificationKey, sessionLifetimeSeconds, secureCookie } = readConfig();
 const database = databaseUrl ? createDatabase(databaseUrl) : undefined;
@@ -31,6 +32,7 @@ const checkReadiness = database && redis
       if (!redis.isReady) throw new Error('Redis is not ready');
       await Promise.all([
         database.$queryRaw`SELECT "id" FROM "Account" LIMIT 0`,
+        database.$queryRaw`SELECT "accountId" FROM "Profile" LIMIT 0`,
         redis.ping(),
       ]);
     }
@@ -58,7 +60,8 @@ const login = accounts && sessions
     }
   : undefined;
 
-const app = createApp(checkReadiness, register, verifyEmail, login);
+const profiles = database ? new ProfileRepository(database) : undefined;
+const app = createApp(checkReadiness, register, verifyEmail, login, profiles);
 const server = app.listen(port, () => {
   console.log(`DIU Connect API listening on port ${port}`);
 });

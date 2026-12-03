@@ -6,12 +6,15 @@ import { createRegistrationHandler } from './auth/registration-controller.js';
 import type { Register } from './auth/registration-service.js';
 import { createSessionHandlers, type SessionAccess } from './auth/session-controller.js';
 import { handleError, notFound } from './middleware/errors.js';
+import { createProfileHandlers } from './profiles/profile-controller.js';
+import type { ProfileAccess } from './profiles/profile-repository.js';
 
 export function createApp(
   checkReadiness?: () => Promise<void>,
   register?: Register,
   verifyEmail?: VerifyEmail,
   login?: LoginOptions & { sessions?: SessionAccess },
+  profiles?: ProfileAccess,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -41,6 +44,9 @@ export function createApp(
   const sessions = createSessionHandlers(login?.sessions, login?.secureCookie ?? false);
   app.get('/api/v1/auth/me', sessions.current);
   app.post('/api/v1/auth/logout', sessions.logout);
+  const profile = createProfileHandlers(login?.sessions, profiles);
+  app.get('/api/v1/profiles/me', profile.current);
+  app.patch('/api/v1/profiles/me', profile.save);
 
   app.use(notFound);
   app.use(handleError);

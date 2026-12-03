@@ -38,7 +38,8 @@ issuing a challenge. Account creation happens after email verification.
 Open `http://localhost:4000/ready` to check whether the API can read the
 migrated `Account` table and get a response from Redis. It returns HTTP 503
 if either service is unavailable or the migration has not been applied.
-The `/health` route checks only whether the HTTP server responds.
+Readiness also checks the migrated `Profile` table. The `/health` route checks
+only whether the HTTP server responds.
 
 ## Configure verification email
 
@@ -66,6 +67,15 @@ Use `GET /api/v1/auth/me` with the session cookie to read the signed-in account
 and its CSRF token. Send the same cookie and the token in the `X-CSRF-Token`
 header to `POST /api/v1/auth/logout`. Logout removes that session from Redis
 and clears the browser cookie.
+
+## Manage a profile
+
+Use `GET /api/v1/profiles/me` with the session cookie to read the member's
+profile. It returns `data: null` until the member creates one. Send the cookie
+and `X-CSRF-Token` on `PATCH /api/v1/profiles/me`. Set `expectedVersion` to
+`0` and supply a `displayName` for creation. For updates, send the version
+returned by the last read and the fields to change. HTTP 409 means the
+profile changed and the client must reload it before saving.
 
 ## Run the HTTP checks
 

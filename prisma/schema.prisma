@@ -14,4 +14,26 @@ model Account {
   emailVerifiedAt DateTime? @db.Timestamptz(3)
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+  profile         Profile?
+}
+
+enum Visibility {
+  MEMBERS
+  CONNECTIONS
+  PRIVATE
+}
+
+model Profile {
+  accountId         String     @id @db.Uuid
+  account           Account    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  displayName       String     @db.VarChar(100)
+  headline          String?    @db.VarChar(160)
+  bio               String?    @db.VarChar(3000)
+  availabilityHours Decimal?   @db.Decimal(5, 2)
+  portfolioUrl      String?    @db.VarChar(2048)
+  visibility        Visibility @default(MEMBERS)
+  version           Int        @default(1)
+  updatedAt         DateTime   @updatedAt @db.Timestamptz(3)
+
+  @@index([visibility, displayName])
 }
