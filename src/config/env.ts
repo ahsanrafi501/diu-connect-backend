@@ -67,5 +67,13 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
     ? createSecretKey(Buffer.from(verificationSecret, 'hex'))
     : undefined;
 
-  return { port, databaseUrl, redisUrl, smtp: readSmtpConfig(env), verificationKey };
+  const rawLifetime = env.SESSION_TTL_SECONDS ?? '604800';
+  const sessionLifetimeSeconds = Number(rawLifetime);
+  if (!/^\d+$/.test(rawLifetime) || sessionLifetimeSeconds < 300 || sessionLifetimeSeconds > 2_592_000) {
+    throw new Error('SESSION_TTL_SECONDS must be between 300 and 2592000 seconds.');
+  }
+  return {
+    port, databaseUrl, redisUrl, smtp: readSmtpConfig(env), verificationKey,
+    sessionLifetimeSeconds, secureCookie: env.NODE_ENV === 'production',
+  };
 }

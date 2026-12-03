@@ -4,6 +4,13 @@ import type { PendingRegistration } from './verification-challenge-store.js';
 export class AccountRepository {
   constructor(private readonly database: ReturnType<typeof createDatabase>) {}
 
+  findCredentials(email: string) {
+    return this.database.account.findUnique({
+      where: { email },
+      select: { id: true, email: true, passwordHash: true, emailVerifiedAt: true },
+    });
+  }
+
   async hasVerifiedAccount(email: string): Promise<boolean> {
     const account = await this.database.account.findUnique({
       where: { email },

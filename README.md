@@ -55,7 +55,12 @@ The API returns HTTP 202 with `data.registrationId`. Send the same email,
 the registration ID and the six-digit code as JSON fields `email`,
 `registrationId` and `code` to `POST /api/v1/auth/verify-email`. A successful
 verification creates or verifies the PostgreSQL account and returns HTTP 200.
-Codes expire after ten minutes or five unsuccessful attempts. Login is still pending.
+Codes expire after ten minutes or five unsuccessful attempts.
+
+Send `email` and `password` to `POST /api/v1/auth/login` after verification.
+A successful sign-in returns the account and sets the HttpOnly `diu_session`
+cookie. The session expires in Redis and in the browser after
+`SESSION_TTL_SECONDS` (seven days by default). Production cookies require HTTPS.
 
 ## Run the HTTP checks
 

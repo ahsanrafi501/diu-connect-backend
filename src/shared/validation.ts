@@ -23,6 +23,14 @@ export const registrationInput = z.strictObject({
   password: registrationPassword,
 });
 
+export const loginInput = z.strictObject({
+  email: universityEmail,
+  password: z.string().min(1).refine(
+    (password) => Buffer.byteLength(password, 'utf8') <= 72,
+    'Password must be at most 72 UTF-8 bytes',
+  ),
+});
+
 export const emailVerificationInput = z.strictObject({
   email: universityEmail,
   registrationId: z.uuidv4().toLowerCase(),

@@ -2,14 +2,16 @@ import 'dotenv/config';
 import { createApp } from './app.js';
 import { AccountRepository } from './auth/account-repository.js';
 import { createEmailVerificationService } from './auth/email-verification-service.js';
+import { createLoginService } from './auth/login-service.js';
 import { createRegistrationService } from './auth/registration-service.js';
+import { SessionStore } from './auth/session-store.js';
 import { VerificationChallengeStore } from './auth/verification-challenge-store.js';
 import { createVerificationMailer } from './auth/verification-mailer.js';
 import { createDatabase } from './config/database.js';
 import { readConfig } from './config/env.js';
 import { createRedis } from './config/redis.js';
 
-const { port, databaseUrl, redisUrl, smtp, verificationKey } = readConfig();
+const { port, databaseUrl, redisUrl, smtp, verificationKey, sessionLifetimeSeconds, secureCookie } = readConfig();
 const database = databaseUrl ? createDatabase(databaseUrl) : undefined;
 const redis = redisUrl ? createRedis(redisUrl) : undefined;
 const accounts = database ? new AccountRepository(database) : undefined;
@@ -45,7 +47,15 @@ const verifyEmail = accounts && challenges && verificationKey
   ? createEmailVerificationService({ accounts, challenges, verificationKey })
   : undefined;
 
-const app = createApp(checkReadiness, register, verifyEmail);
+const login = accounts && redis
+  ? {
+      login: createLoginService(accounts, new SessionStore(redis, sessionLifetimeSeconds)),
+      sessionLifetimeSeconds,
+      secureCookie,
+    }
+  : undefined;
+
+const app = createApp(checkReadiness, register, verifyEmail, login);
 const server = app.listen(port, () => {
   console.log(`DIU Connect API listening on port ${port}`);
 });
