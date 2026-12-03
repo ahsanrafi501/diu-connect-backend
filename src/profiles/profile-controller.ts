@@ -1,19 +1,21 @@
 import type { SessionAccess } from '../auth/session-controller.js';
 import { withVerifiedMember } from '../auth/member-handler.js';
-import type { ProfileAccess } from './profile-repository.js';
+import { UnknownProfileTagError, type ProfileAccess } from './profile-repository.js';
 import { profileAccountId, profilePatch, profileSearch } from './profile-validation.js';
 
 function profileResponse(profile: NonNullable<Awaited<ReturnType<ProfileAccess['findOwn']>>>) {
   return {
     ...profile,
-    skills: [],
-    interests: [],
     account: { affiliations: [] },
   };
 }
 
 export function createProfileHandlers(sessions?: SessionAccess, profiles?: ProfileAccess) {
   return {
+    catalog: withVerifiedMember(sessions, async (_request, response) => {
+      if (!profiles) throw new Error('Profile catalog is unavailable.');
+      response.status(200).json({ data: await profiles.catalog() });
+    }),
     current: withVerifiedMember(sessions, async (_request, response, accountId) => {
       if (!profiles) throw new Error('Profile storage is unavailable.');
       const profile = await profiles.findOwn(accountId);
@@ -51,7 +53,14 @@ export function createProfileHandlers(sessions?: SessionAccess, profiles?: Profi
         return;
       }
       if (!profiles) throw new Error('Profile storage is unavailable.');
-      const profile = await profiles.saveOwn(accountId, parsed.data);
+      let profile;
+      try {
+        profile = await profiles.saveOwn(accountId, parsed.data);
+      } catch (error) {
+        if (!(error instanceof UnknownProfileTagError)) throw error;
+        response.status(400).json({ error: { code: 'INVALID_PROFILE_TAG', message: error.message } });
+        return;
+      }
       if (!profile) {
         response.status(409).json({
           error: { code: 'STALE_PROFILE', message: 'Reload your profile before saving again.' },

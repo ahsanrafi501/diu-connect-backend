@@ -34,6 +34,40 @@ model Profile {
   visibility        Visibility @default(MEMBERS)
   version           Int        @default(1)
   updatedAt         DateTime   @updatedAt @db.Timestamptz(3)
+  skills            ProfileSkill[]
+  interests         ProfileInterest[]
 
   @@index([visibility, displayName])
+}
+
+model Skill {
+  id       String         @id @default(uuid()) @db.Uuid
+  name     String         @unique @db.VarChar(80)
+  profiles ProfileSkill[]
+}
+
+model ProfileSkill {
+  accountId String  @db.Uuid
+  skillId   String  @db.Uuid
+  profile   Profile @relation(fields: [accountId], references: [accountId], onDelete: Cascade)
+  skill     Skill   @relation(fields: [skillId], references: [id])
+
+  @@id([accountId, skillId])
+  @@index([skillId])
+}
+
+model Interest {
+  id       String            @id @default(uuid()) @db.Uuid
+  name     String            @unique @db.VarChar(80)
+  profiles ProfileInterest[]
+}
+
+model ProfileInterest {
+  accountId  String   @db.Uuid
+  interestId String   @db.Uuid
+  profile    Profile  @relation(fields: [accountId], references: [accountId], onDelete: Cascade)
+  interest   Interest @relation(fields: [interestId], references: [id])
+
+  @@id([accountId, interestId])
+  @@index([interestId])
 }

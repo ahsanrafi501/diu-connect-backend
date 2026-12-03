@@ -33,6 +33,8 @@ const checkReadiness = database && redis
       await Promise.all([
         database.$queryRaw`SELECT "id" FROM "Account" LIMIT 0`,
         database.$queryRaw`SELECT "accountId" FROM "Profile" LIMIT 0`,
+        database.$queryRaw`SELECT "accountId" FROM "ProfileSkill" LIMIT 0`,
+        database.$queryRaw`SELECT "accountId" FROM "ProfileInterest" LIMIT 0`,
         redis.ping(),
       ]);
     }

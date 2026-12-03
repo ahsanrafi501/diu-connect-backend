@@ -12,7 +12,12 @@ test('profile writes use the signed-in account and enforce CSRF and field valida
   const data = { displayName: 'DIU Student', visibility: 'PRIVATE', expectedVersion: 0 };
   const writes = [];
   const searchCalls = [];
-  const visibleProfile = { accountId: visibleId, displayName: 'DIU Alumni', visibility: 'MEMBERS', version: 1 };
+  const visibleProfile = {
+    accountId: visibleId, displayName: 'DIU Alumni', visibility: 'MEMBERS', version: 1,
+    skills: [], interests: [],
+  };
+  const skill = { id: randomUUID(), name: 'React' };
+  const interest = { id: randomUUID(), name: 'Design' };
   const app = createApp(undefined, undefined, undefined, {
     login: async () => ({ status: 'invalid' }),
     sessionLifetimeSeconds: 300,
@@ -29,7 +34,11 @@ test('profile writes use the signed-in account and enforce CSRF and field valida
     async saveOwn(id, patch) {
       writes.push({ id, patch });
       if (patch.expectedVersion !== 0) return null;
-      return { accountId: id, displayName: patch.displayName, visibility: patch.visibility, version: 1 };
+      return {
+        accountId: id, displayName: patch.displayName, visibility: patch.visibility, version: 1,
+        skills: (patch.skillIds ?? []).map(() => ({ skill })),
+        interests: (patch.interestIds ?? []).map(() => ({ interest })),
+      };
     },
     async searchVisible(id, query) {
       searchCalls.push({ id, query });
@@ -38,6 +47,9 @@ test('profile writes use the signed-in account and enforce CSRF and field valida
     async findVisible(viewerId, targetId) {
       assert.equal(viewerId, accountId);
       return targetId === visibleId ? visibleProfile : null;
+    },
+    async catalog() {
+      return { departments: [], skills: [skill], interests: [interest] };
     },
   });
   const server = app.listen(0, '127.0.0.1');
@@ -72,6 +84,19 @@ test('profile writes use the signed-in account and enforce CSRF and field valida
   const stale = await patch({ headline: 'Old edit', expectedVersion: 1 }, signed);
   assert.equal(stale.status, 409);
   assert.equal((await stale.json()).error.code, 'STALE_PROFILE');
+
+  await t.test('members can load the catalog and submit deduplicated tag IDs', async () => {
+    const catalogUrl = endpoint.replace('/profiles/me', '/catalog');
+    assert.equal((await fetch(catalogUrl)).status, 401);
+    const catalog = await fetch(catalogUrl, { headers: cookie });
+    assert.deepEqual((await catalog.json()).data, { departments: [], skills: [skill], interests: [interest] });
+    const reply = await patch({ ...data, skillIds: [skill.id, skill.id.toUpperCase()],
+      interestIds: [interest.id] }, signed);
+    assert.equal(reply.status, 200);
+    assert.deepEqual((await reply.json()).data.skills, [{ skill }]);
+    assert.deepEqual(writes.at(-1).patch.skillIds, [skill.id]);
+    assert.deepEqual(writes.at(-1).patch.interestIds, [interest.id]);
+  });
 
   await t.test('member search requires a session and validates pagination and profile IDs', async () => {
     const directory = endpoint.slice(0, -'/me'.length);

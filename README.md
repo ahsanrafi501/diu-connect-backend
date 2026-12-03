@@ -77,7 +77,12 @@ and `X-CSRF-Token` on `PATCH /api/v1/profiles/me`. Set `expectedVersion` to
 returned by the last read and the fields to change. HTTP 409 means the
 profile changed and the client must reload it before saving.
 
-Verified members can search display names and headlines with
+Use `GET /api/v1/catalog` with the session cookie to list available skills
+and interests. The migration adds a starter catalog. A profile save can
+replace either selection with `skillIds` or `interestIds`. Omit a field
+to keep its current selection, or send an empty array to clear it.
+
+Verified members can search display names, headlines, skills and interests with
 `GET /api/v1/profiles?q=&page=1&limit=20` and open matching profiles with
 `GET /api/v1/profiles/:accountId`. The API includes the viewer's own profile.
 Other members can see only profiles set to `MEMBERS`. The `CONNECTIONS`

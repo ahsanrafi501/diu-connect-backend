@@ -45,6 +45,7 @@ export function createApp(
   app.get('/api/v1/auth/me', sessions.current);
   app.post('/api/v1/auth/logout', sessions.logout);
   const profile = createProfileHandlers(login?.sessions, profiles);
+  app.get('/api/v1/catalog', profile.catalog);
   app.get('/api/v1/profiles/me', profile.current);
   app.patch('/api/v1/profiles/me', profile.save);
   app.get('/api/v1/profiles', profile.search);
