@@ -77,6 +77,12 @@ and `X-CSRF-Token` on `PATCH /api/v1/profiles/me`. Set `expectedVersion` to
 returned by the last read and the fields to change. HTTP 409 means the
 profile changed and the client must reload it before saving.
 
+Verified members can search display names and headlines with
+`GET /api/v1/profiles?q=&page=1&limit=20` and open matching profiles with
+`GET /api/v1/profiles/:accountId`. The API includes the viewer's own profile.
+Other members can see only profiles set to `MEMBERS`. The `CONNECTIONS`
+setting remains restricted to the owner until accepted connections are supported.
+
 ## Run the HTTP checks
 
 Run `npm test` to compile the backend and check its HTTP responses. The tests

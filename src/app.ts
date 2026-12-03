@@ -47,6 +47,8 @@ export function createApp(
   const profile = createProfileHandlers(login?.sessions, profiles);
   app.get('/api/v1/profiles/me', profile.current);
   app.patch('/api/v1/profiles/me', profile.save);
+  app.get('/api/v1/profiles', profile.search);
+  app.get('/api/v1/profiles/:accountId', profile.detail);
 
   app.use(notFound);
   app.use(handleError);

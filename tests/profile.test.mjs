@@ -8,8 +8,11 @@ test('profile writes use the signed-in account and enforce CSRF and field valida
   const accountId = randomUUID();
   const sessionToken = randomBytes(32).toString('base64url');
   const csrfToken = randomBytes(32).toString('base64url');
+  const visibleId = randomUUID();
   const data = { displayName: 'DIU Student', visibility: 'PRIVATE', expectedVersion: 0 };
   const writes = [];
+  const searchCalls = [];
+  const visibleProfile = { accountId: visibleId, displayName: 'DIU Alumni', visibility: 'MEMBERS', version: 1 };
   const app = createApp(undefined, undefined, undefined, {
     login: async () => ({ status: 'invalid' }),
     sessionLifetimeSeconds: 300,
@@ -27,6 +30,14 @@ test('profile writes use the signed-in account and enforce CSRF and field valida
       writes.push({ id, patch });
       if (patch.expectedVersion !== 0) return null;
       return { accountId: id, displayName: patch.displayName, visibility: patch.visibility, version: 1 };
+    },
+    async searchVisible(id, query) {
+      searchCalls.push({ id, query });
+      return [visibleProfile];
+    },
+    async findVisible(viewerId, targetId) {
+      assert.equal(viewerId, accountId);
+      return targetId === visibleId ? visibleProfile : null;
     },
   });
   const server = app.listen(0, '127.0.0.1');
@@ -61,4 +72,23 @@ test('profile writes use the signed-in account and enforce CSRF and field valida
   const stale = await patch({ headline: 'Old edit', expectedVersion: 1 }, signed);
   assert.equal(stale.status, 409);
   assert.equal((await stale.json()).error.code, 'STALE_PROFILE');
+
+  await t.test('member search requires a session and validates pagination and profile IDs', async () => {
+    const directory = endpoint.slice(0, -'/me'.length);
+    assert.equal((await fetch(directory)).status, 401);
+    for (const query of ['?limit=51', '?page=0', '?page=1&page=2']) {
+      assert.equal((await fetch(directory + query, { headers: cookie })).status, 400);
+    }
+    const list = await fetch(directory + '?q=%20Alumni%20&page=2&limit=5', { headers: cookie });
+    assert.equal(list.status, 200);
+    assert.equal((await list.json()).data[0].accountId, visibleId);
+    assert.deepEqual(searchCalls, [{ id: accountId, query: { q: 'Alumni', page: 2, limit: 5 } }]);
+
+    const detail = (id) => fetch(directory + '/' + id, { headers: cookie });
+    assert.equal((await detail('invalid')).status, 400);
+    const missing = await detail(randomUUID());
+    assert.equal(missing.status, 404);
+    assert.equal((await missing.json()).error.code, 'PROFILE_NOT_FOUND');
+    assert.equal((await (await detail(visibleId.toUpperCase())).json()).data.accountId, visibleId);
+  });
 });

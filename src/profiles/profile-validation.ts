@@ -19,3 +19,14 @@ export const profilePatch = z.strictObject({
 });
 
 export type ProfilePatch = z.infer<typeof profilePatch>;
+
+const positiveInteger = z.string().regex(/^[1-9][0-9]*$/).transform(Number);
+
+export const profileSearch = z.strictObject({
+  q: z.string().trim().max(100).default(''),
+  page: positiveInteger.pipe(z.number().int().max(10_000)).default(1),
+  limit: positiveInteger.pipe(z.number().int().max(50)).default(20),
+});
+
+export const profileAccountId = z.uuid().toLowerCase();
+export type ProfileSearch = z.infer<typeof profileSearch>;

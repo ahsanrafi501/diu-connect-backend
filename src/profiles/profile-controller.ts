@@ -1,10 +1,10 @@
 import type { SessionAccess } from '../auth/session-controller.js';
 import { withVerifiedMember } from '../auth/member-handler.js';
 import type { ProfileAccess } from './profile-repository.js';
-import { profilePatch } from './profile-validation.js';
+import { profileAccountId, profilePatch, profileSearch } from './profile-validation.js';
 
-function profileResponse(profile: Awaited<ReturnType<ProfileAccess['findOwn']>>) {
-  return profile && {
+function profileResponse(profile: NonNullable<Awaited<ReturnType<ProfileAccess['findOwn']>>>) {
+  return {
     ...profile,
     skills: [],
     interests: [],
@@ -16,7 +16,32 @@ export function createProfileHandlers(sessions?: SessionAccess, profiles?: Profi
   return {
     current: withVerifiedMember(sessions, async (_request, response, accountId) => {
       if (!profiles) throw new Error('Profile storage is unavailable.');
-      response.status(200).json({ data: profileResponse(await profiles.findOwn(accountId)) });
+      const profile = await profiles.findOwn(accountId);
+      response.status(200).json({ data: profile ? profileResponse(profile) : null });
+    }),
+    search: withVerifiedMember(sessions, async (request, response, accountId) => {
+      const query = profileSearch.safeParse(request.query);
+      if (!query.success) {
+        response.status(400).json({ error: { code: 'INVALID_PROFILE_QUERY', message: 'Check the search term, page and limit.' } });
+        return;
+      }
+      if (!profiles) throw new Error('Profile storage is unavailable.');
+      const results = await profiles.searchVisible(accountId, query.data);
+      response.status(200).json({ data: results.map(profileResponse) });
+    }),
+    detail: withVerifiedMember(sessions, async (request, response, accountId) => {
+      const target = profileAccountId.safeParse(request.params.accountId);
+      if (!target.success) {
+        response.status(400).json({ error: { code: 'INVALID_PROFILE_ID', message: 'Enter a valid account ID.' } });
+        return;
+      }
+      if (!profiles) throw new Error('Profile storage is unavailable.');
+      const profile = await profiles.findVisible(accountId, target.data);
+      if (!profile) {
+        response.status(404).json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profile not found.' } });
+        return;
+      }
+      response.status(200).json({ data: profileResponse(profile) });
     }),
     save: withVerifiedMember(sessions, async (request, response, accountId) => {
       const parsed = profilePatch.safeParse(request.body);
