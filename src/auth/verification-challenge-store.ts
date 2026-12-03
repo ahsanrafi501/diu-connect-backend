@@ -10,6 +10,7 @@ const consumeChallengeScript = `
   if not value then return false end
 
   local challenge = cjson.decode(value)
+  if challenge.registration.email ~= ARGV[3] then return false end
   if challenge.codeDigest == ARGV[1] then
     redis.call('DEL', KEYS[1])
     return cjson.encode(challenge.registration)
@@ -24,7 +25,7 @@ const consumeChallengeScript = `
   return false
 `;
 
-type PendingRegistration = {
+export type PendingRegistration = {
   email: string;
   passwordHash: string;
 };
@@ -55,11 +56,11 @@ export class VerificationChallengeStore {
     return result === 'OK';
   }
 
-  async consume(challengeId: string, submittedDigest: string): Promise<PendingRegistration | null> {
+  async consume(challengeId: string, submittedDigest: string, email: string): Promise<PendingRegistration | null> {
     // Checking the code and consuming an attempt must happen in one Redis operation.
     const result = await this.redis.eval(consumeChallengeScript, {
       keys: [this.key(challengeId)],
-      arguments: [submittedDigest, String(maximumAttempts)],
+      arguments: [submittedDigest, String(maximumAttempts), email],
     });
     return typeof result === 'string' ? (JSON.parse(result) as PendingRegistration) : null;
   }

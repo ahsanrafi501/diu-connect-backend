@@ -46,6 +46,23 @@ test('registration validates its body and reports unavailable dependencies safel
   }
 });
 
+test('email verification validates its registration ID and exact code format', async () => {
+  const validId = '019df3c9-ee12-4e9f-8a60-f5bd5ab3fd59';
+  for (const [registrationId, code, status, errorCode] of [
+    ['invalid', '001234', 400, 'INVALID_VERIFICATION'],
+    [validId, '1234', 400, 'INVALID_VERIFICATION'],
+    [validId, '001234', 503, 'VERIFICATION_UNAVAILABLE'],
+  ]) {
+    const response = await fetch(baseUrl + '/api/v1/auth/verify-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'student@diu.edu.bd', registrationId, code }),
+    });
+    assert.equal(response.status, status);
+    assert.equal((await response.json()).error.code, errorCode);
+  }
+});
+
 for (const [label, body, status, code] of [
   ['malformed JSON', '{"incomplete":', 400, 'INVALID_JSON'],
   ['oversized JSON', JSON.stringify({ text: 'x'.repeat(65536) }), 413, 'PAYLOAD_TOO_LARGE'],

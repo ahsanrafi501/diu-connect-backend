@@ -51,8 +51,11 @@ STARTTLS for other remote, authenticated, or production connections.
 Set `EMAIL_VERIFICATION_SECRET` to a unique value generated with
 `openssl rand -hex 32`. With PostgreSQL, Redis and SMTP configured, send a JSON
 body containing `email` and `password` to `POST /api/v1/auth/register`.
-The API returns HTTP 202 with `data.registrationId`. Email verification and
-login endpoints are still pending.
+The API returns HTTP 202 with `data.registrationId`. Send the same email,
+the registration ID and the six-digit code as JSON fields `email`,
+`registrationId` and `code` to `POST /api/v1/auth/verify-email`. A successful
+verification creates or verifies the PostgreSQL account and returns HTTP 200.
+Codes expire after ten minutes or five unsuccessful attempts. Login is still pending.
 
 ## Run the HTTP checks
 

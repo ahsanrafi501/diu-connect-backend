@@ -1,9 +1,15 @@
 import express from 'express';
+import { createEmailVerificationHandler } from './auth/email-verification-controller.js';
+import type { VerifyEmail } from './auth/email-verification-service.js';
 import { createRegistrationHandler } from './auth/registration-controller.js';
 import type { Register } from './auth/registration-service.js';
 import { handleError, notFound } from './middleware/errors.js';
 
-export function createApp(checkReadiness?: () => Promise<void>, register?: Register) {
+export function createApp(
+  checkReadiness?: () => Promise<void>,
+  register?: Register,
+  verifyEmail?: VerifyEmail,
+) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
@@ -27,6 +33,7 @@ export function createApp(checkReadiness?: () => Promise<void>, register?: Regis
   });
 
   app.post('/api/v1/auth/register', createRegistrationHandler(register));
+  app.post('/api/v1/auth/verify-email', createEmailVerificationHandler(verifyEmail));
 
   app.use(notFound);
   app.use(handleError);

@@ -38,7 +38,7 @@ test('verification challenges expire, limit attempts and are single-use', { skip
     assert.ok(ttl > 0 && ttl <= 600_000);
     const otherDigest = digestVerificationCode('001235', id, key);
     assert.equal(await store.create(id, otherDigest, registration), false);
-    assert.deepEqual(await store.consume(id, digest), registration);
+    assert.deepEqual(await store.consume(id, digest, registration.email), registration);
   });
 
   await t.test('incorrect codes retain the expiry and the fifth attempt removes the challenge', async () => {
@@ -46,12 +46,12 @@ test('verification challenges expire, limit attempts and are single-use', { skip
     await redis.pExpire(redisKey, 30_000);
     const wrongDigest = digestVerificationCode('111111', id, key);
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      assert.equal(await store.consume(id, wrongDigest), null);
+      assert.equal(await store.consume(id, wrongDigest, registration.email), null);
       const ttl = await redis.pTTL(redisKey);
       assert.ok(ttl > 0 && ttl <= 30_000);
     }
-    assert.equal(await store.consume(id, wrongDigest), null);
-    assert.equal(await store.consume(id, digest), null);
+    assert.equal(await store.consume(id, wrongDigest, registration.email), null);
+    assert.equal(await store.consume(id, digest, registration.email), null);
     assert.equal(await redis.exists(redisKey), 0);
   });
 
@@ -59,12 +59,12 @@ test('verification challenges expire, limit attempts and are single-use', { skip
     const { id, digest, redisKey } = await issueChallenge();
     await redis.pExpire(redisKey, 1);
     await delay(20);
-    assert.equal(await store.consume(id, digest), null);
+    assert.equal(await store.consume(id, digest, registration.email), null);
   });
 
   await t.test('only one caller can consume a correct code', async () => {
     const { id, digest } = await issueChallenge();
-    const results = await Promise.all([store.consume(id, digest), store.consume(id, digest)]);
+    const results = await Promise.all([store.consume(id, digest, registration.email), store.consume(id, digest, registration.email)]);
     assert.equal(results.filter((result) => result === null).length, 1);
     assert.deepEqual(results.find((result) => result !== null), registration);
   });

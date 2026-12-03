@@ -22,3 +22,9 @@ export const registrationInput = z.strictObject({
   email: universityEmail,
   password: registrationPassword,
 });
+
+export const emailVerificationInput = z.strictObject({
+  email: universityEmail,
+  registrationId: z.uuidv4().toLowerCase(),
+  code: z.string().regex(/^[0-9]{6}$/, 'Enter the six-digit verification code'),
+});
