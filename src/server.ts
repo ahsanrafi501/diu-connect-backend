@@ -12,6 +12,7 @@ import { createDatabase } from './config/database.js';
 import { readConfig } from './config/env.js';
 import { createRedis } from './config/redis.js';
 import { ConnectionRepository } from './connections/connection-repository.js';
+import { MessageRepository } from './messages/message-repository.js';
 import { ProfileRepository } from './profiles/profile-repository.js';
 
 const { port, databaseUrl, redisUrl, smtp, verificationKey, sessionLifetimeSeconds, secureCookie } = readConfig();
@@ -37,6 +38,8 @@ const checkReadiness = database && redis
         database.$queryRaw`SELECT "accountId" FROM "ProfileSkill" LIMIT 0`,
         database.$queryRaw`SELECT "accountId" FROM "ProfileInterest" LIMIT 0`,
         database.$queryRaw`SELECT "id" FROM "Connection" LIMIT 0`,
+        database.$queryRaw`SELECT "id" FROM "Conversation" LIMIT 0`,
+        database.$queryRaw`SELECT "id" FROM "Message" LIMIT 0`,
         redis.ping(),
       ]);
     }
@@ -66,7 +69,8 @@ const login = accounts && sessions
 
 const profiles = database ? new ProfileRepository(database) : undefined;
 const connections = database ? new ConnectionRepository(database) : undefined;
-const app = createApp(checkReadiness, register, verifyEmail, login, profiles, connections);
+const messages = database ? new MessageRepository(database) : undefined;
+const app = createApp(checkReadiness, register, verifyEmail, login, profiles, connections, messages);
 const server = app.listen(port, () => {
   console.log(`DIU Connect API listening on port ${port}`);
 });

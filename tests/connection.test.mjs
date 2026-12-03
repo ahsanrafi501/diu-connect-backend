@@ -8,6 +8,7 @@ test('connection writes require a session, CSRF protection and valid participant
   const viewerId = randomUUID();
   const recipientId = randomUUID();
   const connectionId = randomUUID();
+  const conversationId = randomUUID();
   const sessionToken = randomBytes(32).toString('base64url');
   const csrfToken = randomBytes(32).toString('base64url');
   const calls = [];
@@ -32,6 +33,15 @@ test('connection writes require a session, CSRF protection and valid participant
     async remove(id, member) {
       calls.push(['remove', id, member]);
       return true;
+    },
+  }, {
+    async list(id, viewer) {
+      calls.push(['listMessages', id, viewer]);
+      return null;
+    },
+    async send(id, sender, body) {
+      calls.push(['sendMessage', id, sender, body]);
+      return { id: randomUUID(), conversationId: id, senderId: sender, body };
     },
   });
   const server = app.listen(0, '127.0.0.1');
@@ -59,4 +69,22 @@ test('connection writes require a session, CSRF protection and valid participant
     ['respond', connectionId, viewerId, 'ACCEPTED'],
     ['remove', connectionId, viewerId],
   ]);
+
+  await t.test('message reads obscure inaccessible conversations and writes validate the body', async () => {
+    const messageUrl = url.replace('/connections', '/conversations/' + conversationId + '/messages');
+    assert.equal((await fetch(messageUrl)).status, 401);
+    const hidden = await fetch(messageUrl, { headers: cookie });
+    assert.equal(hidden.status, 404);
+    assert.equal((await hidden.json()).error.code, 'CONVERSATION_NOT_FOUND');
+    assert.equal((await post({ body: 'hello' }, messageUrl, cookie)).status, 403);
+    assert.equal((await post({ body: '  ' }, messageUrl)).status, 400);
+    assert.equal((await post({ body: 'hello', senderId: recipientId }, messageUrl)).status, 400);
+    const sent = await post({ body: '  hello  ' }, messageUrl);
+    assert.equal(sent.status, 201);
+    assert.equal((await sent.json()).data.body, 'hello');
+    assert.deepEqual(calls.slice(3), [
+      ['listMessages', conversationId, viewerId],
+      ['sendMessage', conversationId, viewerId, 'hello'],
+    ]);
+  });
 });

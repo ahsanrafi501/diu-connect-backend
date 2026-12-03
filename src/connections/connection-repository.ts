@@ -20,6 +20,7 @@ export class ConnectionRepository {
       where: { OR: [{ requesterId: viewerId }, { recipientId: viewerId }] },
       select: {
         ...connectionFields,
+        conversation: { select: { id: true } },
         requester: { select: memberFields },
         recipient: { select: memberFields },
       },
@@ -27,7 +28,7 @@ export class ConnectionRepository {
       skip: (page - 1) * limit,
       take: limit,
     });
-    return rows.map(({ requester, recipient, ...connection }) => {
+    return rows.map(({ requester, recipient, conversation, ...connection }) => {
       const member = ({ id, emailVerifiedAt, profile }: typeof requester) => {
         const allowed = emailVerifiedAt && profile && (
           id === viewerId || profile.visibility === 'MEMBERS'
@@ -35,7 +36,10 @@ export class ConnectionRepository {
         );
         return { id, profile: allowed ? { displayName: profile.displayName } : null };
       };
-      return { ...connection, requester: member(requester), recipient: member(recipient), conversation: null };
+      return {
+        ...connection, requester: member(requester), recipient: member(recipient),
+        conversation: connection.status === 'ACCEPTED' ? conversation : null,
+      };
     });
   }
 
@@ -66,14 +70,24 @@ export class ConnectionRepository {
 
   async respond(id: string, recipientId: string, decision: 'ACCEPTED' | 'REJECTED') {
     const where = { id, recipientId, requester: { emailVerifiedAt: { not: null } } };
-    const [updated] = await this.database.connection.updateManyAndReturn({
-      where: { ...where, status: 'PENDING' },
-      data: { status: decision, respondedAt: new Date() },
-      select: connectionFields,
+    return this.database.$transaction(async (tx) => {
+      const [updated] = await tx.connection.updateManyAndReturn({
+        where: { ...where, status: 'PENDING' },
+        data: { status: decision, respondedAt: new Date() },
+        select: connectionFields,
+      });
+      if (!updated) {
+        const existing = await tx.connection.findFirst({ where, select: { id: true } });
+        return existing ? 'not_pending' : null;
+      }
+      const conversation = decision === 'ACCEPTED' ? await tx.conversation.upsert({
+        where: { connectionId: updated.id },
+        create: { connectionId: updated.id },
+        update: {},
+        select: { id: true },
+      }) : null;
+      return { ...updated, conversation };
     });
-    if (updated) return updated;
-    const existing = await this.database.connection.findFirst({ where, select: { id: true } });
-    return existing ? 'not_pending' : null;
   }
 
   async remove(id: string, memberId: string): Promise<boolean> {

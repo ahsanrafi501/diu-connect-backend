@@ -7,6 +7,8 @@ import type { Register } from './auth/registration-service.js';
 import { createSessionHandlers, type SessionAccess } from './auth/session-controller.js';
 import { createConnectionHandlers } from './connections/connection-controller.js';
 import type { ConnectionAccess } from './connections/connection-repository.js';
+import { createMessageHandlers } from './messages/message-controller.js';
+import type { MessageAccess } from './messages/message-repository.js';
 import { handleError, notFound } from './middleware/errors.js';
 import { createProfileHandlers } from './profiles/profile-controller.js';
 import type { ProfileAccess } from './profiles/profile-repository.js';
@@ -18,6 +20,7 @@ export function createApp(
   login?: LoginOptions & { sessions?: SessionAccess },
   profiles?: ProfileAccess,
   connections?: ConnectionAccess,
+  messages?: MessageAccess,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -58,6 +61,9 @@ export function createApp(
   app.post('/api/v1/connections', connection.request);
   app.post('/api/v1/connections/:id/response', connection.respond);
   app.delete('/api/v1/connections/:id', connection.remove);
+  const message = createMessageHandlers(login?.sessions, messages);
+  app.get('/api/v1/conversations/:id/messages', message.list);
+  app.post('/api/v1/conversations/:id/messages', message.send);
 
   app.use(notFound);
   app.use(handleError);

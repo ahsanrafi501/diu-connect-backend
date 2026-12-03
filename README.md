@@ -98,6 +98,12 @@ List your connections with `GET /api/v1/connections`. Send a request with
 a connection with `DELETE /api/v1/connections/:id`. The write routes require
 the session cookie and `X-CSRF-Token`.
 
+Accepting a connection opens a conversation. Its ID is returned on acceptance
+and in the accepted connection list. Read messages with
+`GET /api/v1/conversations/:id/messages` or send a plain-text message using
+`POST` on the same path with a JSON `body` and `X-CSRF-Token`. Only the two
+members of an accepted connection can read or send messages.
+
 ## Run the HTTP checks
 
 Run `npm test` to compile the backend and check its HTTP responses. The tests
