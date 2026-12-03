@@ -85,8 +85,18 @@ to keep its current selection, or send an empty array to clear it.
 Verified members can search display names, headlines, skills and interests with
 `GET /api/v1/profiles?q=&page=1&limit=20` and open matching profiles with
 `GET /api/v1/profiles/:accountId`. The API includes the viewer's own profile.
-Other members can see only profiles set to `MEMBERS`. The `CONNECTIONS`
-setting remains restricted to the owner until accepted connections are supported.
+Profiles set to `MEMBERS` are visible to verified members. Profiles set to
+`CONNECTIONS` are visible to the owner and accepted connections. Private
+profiles are visible to their owners.
+
+## Manage connections
+
+List your connections with `GET /api/v1/connections`. Send a request with
+`POST /api/v1/connections` and a JSON `recipientId`. The recipient can post
+`ACCEPTED` or `REJECTED` as the `decision` to
+`/api/v1/connections/:id/response`. Either participant can cancel or remove
+a connection with `DELETE /api/v1/connections/:id`. The write routes require
+the session cookie and `X-CSRF-Token`.
 
 ## Run the HTTP checks
 

@@ -15,6 +15,8 @@ model Account {
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
   profile         Profile?
+  sentConnections Connection[] @relation("ConnectionRequester")
+  receivedConnections Connection[] @relation("ConnectionRecipient")
 }
 
 enum Visibility {
@@ -70,4 +72,26 @@ model ProfileInterest {
 
   @@id([accountId, interestId])
   @@index([interestId])
+}
+
+enum ConnectionStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  REMOVED
+}
+
+model Connection {
+  id          String           @id @default(uuid()) @db.Uuid
+  requesterId String           @db.Uuid
+  recipientId String           @db.Uuid
+  pairKey     String           @unique @db.VarChar(73)
+  status      ConnectionStatus @default(PENDING)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  respondedAt DateTime?        @db.Timestamptz(3)
+  requester   Account          @relation("ConnectionRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  recipient   Account          @relation("ConnectionRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([requesterId, status])
+  @@index([recipientId, status])
 }

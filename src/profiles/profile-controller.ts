@@ -1,7 +1,8 @@
 import type { SessionAccess } from '../auth/session-controller.js';
 import { withVerifiedMember } from '../auth/member-handler.js';
+import { entityId } from '../shared/validation.js';
 import { UnknownProfileTagError, type ProfileAccess } from './profile-repository.js';
-import { profileAccountId, profilePatch, profileSearch } from './profile-validation.js';
+import { profilePatch, profileSearch } from './profile-validation.js';
 
 function profileResponse(profile: NonNullable<Awaited<ReturnType<ProfileAccess['findOwn']>>>) {
   return {
@@ -32,7 +33,7 @@ export function createProfileHandlers(sessions?: SessionAccess, profiles?: Profi
       response.status(200).json({ data: results.map(profileResponse) });
     }),
     detail: withVerifiedMember(sessions, async (request, response, accountId) => {
-      const target = profileAccountId.safeParse(request.params.accountId);
+      const target = entityId.safeParse(request.params.accountId);
       if (!target.success) {
         response.status(400).json({ error: { code: 'INVALID_PROFILE_ID', message: 'Enter a valid account ID.' } });
         return;

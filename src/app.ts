@@ -5,6 +5,8 @@ import { createLoginHandler, type LoginOptions } from './auth/login-controller.j
 import { createRegistrationHandler } from './auth/registration-controller.js';
 import type { Register } from './auth/registration-service.js';
 import { createSessionHandlers, type SessionAccess } from './auth/session-controller.js';
+import { createConnectionHandlers } from './connections/connection-controller.js';
+import type { ConnectionAccess } from './connections/connection-repository.js';
 import { handleError, notFound } from './middleware/errors.js';
 import { createProfileHandlers } from './profiles/profile-controller.js';
 import type { ProfileAccess } from './profiles/profile-repository.js';
@@ -15,6 +17,7 @@ export function createApp(
   verifyEmail?: VerifyEmail,
   login?: LoginOptions & { sessions?: SessionAccess },
   profiles?: ProfileAccess,
+  connections?: ConnectionAccess,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -50,6 +53,11 @@ export function createApp(
   app.patch('/api/v1/profiles/me', profile.save);
   app.get('/api/v1/profiles', profile.search);
   app.get('/api/v1/profiles/:accountId', profile.detail);
+  const connection = createConnectionHandlers(login?.sessions, connections);
+  app.get('/api/v1/connections', connection.list);
+  app.post('/api/v1/connections', connection.request);
+  app.post('/api/v1/connections/:id/response', connection.respond);
+  app.delete('/api/v1/connections/:id', connection.remove);
 
   app.use(notFound);
   app.use(handleError);

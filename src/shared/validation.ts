@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+export const entityId = z.uuid().toLowerCase();
+const positiveInteger = z.string().regex(/^[1-9][0-9]*$/).transform(Number);
+export const pageQuery = z.strictObject({
+  page: positiveInteger.pipe(z.number().int().max(10_000)).default(1),
+  limit: positiveInteger.pipe(z.number().int().max(50)).default(20),
+});
+
 export const universityEmail = z
   .string()
   .trim()

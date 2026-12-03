@@ -1,6 +1,7 @@
 import type { createDatabase } from '../config/database.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { ProfilePatch, ProfileSearch } from './profile-validation.js';
+import { visibleProfiles } from './profile-visibility.js';
 
 const profileTags = {
   skills: { select: { skill: true }, orderBy: { skill: { name: 'asc' } } },
@@ -8,13 +9,6 @@ const profileTags = {
 } satisfies Prisma.ProfileInclude;
 
 export class UnknownProfileTagError extends Error {}
-
-function visibleProfiles(viewerId: string): Prisma.ProfileWhereInput {
-  return {
-    account: { emailVerifiedAt: { not: null } },
-    OR: [{ accountId: viewerId }, { visibility: 'MEMBERS' }],
-  };
-}
 
 export class ProfileRepository {
   constructor(private readonly database: ReturnType<typeof createDatabase>) {}
