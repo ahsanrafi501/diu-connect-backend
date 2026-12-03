@@ -1,8 +1,15 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { z } from 'zod';
 import type { createRedis } from '../config/redis.js';
+import { sessionTokenPattern } from './session-cookie.js';
 
 const loginWindowSeconds = 60;
 const maximumLoginAttempts = 10;
+
+const storedSession = z.object({
+  accountId: z.uuid(),
+  csrfToken: z.string().regex(sessionTokenPattern),
+});
 
 const countLoginAttempt = `
   local count = redis.call('INCR', KEYS[1])
@@ -27,14 +34,32 @@ export class SessionStore {
 
   async create(accountId: string): Promise<{ token: string; csrfToken: string }> {
     const token = randomBytes(32).toString('base64url');
-    const tokenDigest = createHash('sha256').update(token).digest('hex');
     const csrfToken = randomBytes(32).toString('base64url');
     const saved = await this.redis.set(
-      `diu-connect:session:${tokenDigest}`,
+      this.key(token),
       JSON.stringify({ accountId, csrfToken }),
       { condition: 'NX', expiration: { type: 'EX', value: this.lifetimeSeconds } },
     );
     if (saved !== 'OK') throw new Error('Could not create a session.');
     return { token, csrfToken };
+  }
+
+  async find(token: string): Promise<z.infer<typeof storedSession> | null> {
+    const raw = await this.redis.get(this.key(token));
+    if (raw === null) return null;
+    try {
+      return storedSession.safeParse(JSON.parse(raw)).data ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  async revoke(token: string): Promise<void> {
+    await this.redis.del(this.key(token));
+  }
+
+  private key(token: string): string {
+    const digest = createHash('sha256').update(token).digest('hex');
+    return `diu-connect:session:${digest}`;
   }
 }

@@ -4,6 +4,7 @@ import { AccountRepository } from './auth/account-repository.js';
 import { createEmailVerificationService } from './auth/email-verification-service.js';
 import { createLoginService } from './auth/login-service.js';
 import { createRegistrationService } from './auth/registration-service.js';
+import { createSessionService } from './auth/session-service.js';
 import { SessionStore } from './auth/session-store.js';
 import { VerificationChallengeStore } from './auth/verification-challenge-store.js';
 import { createVerificationMailer } from './auth/verification-mailer.js';
@@ -16,6 +17,7 @@ const database = databaseUrl ? createDatabase(databaseUrl) : undefined;
 const redis = redisUrl ? createRedis(redisUrl) : undefined;
 const accounts = database ? new AccountRepository(database) : undefined;
 const challenges = redis ? new VerificationChallengeStore(redis) : undefined;
+const sessions = redis ? new SessionStore(redis, sessionLifetimeSeconds) : undefined;
 let stopping = false;
 
 if (redis) {
@@ -47,9 +49,10 @@ const verifyEmail = accounts && challenges && verificationKey
   ? createEmailVerificationService({ accounts, challenges, verificationKey })
   : undefined;
 
-const login = accounts && redis
+const login = accounts && sessions
   ? {
-      login: createLoginService(accounts, new SessionStore(redis, sessionLifetimeSeconds)),
+      login: createLoginService(accounts, sessions),
+      sessions: createSessionService(accounts, sessions),
       sessionLifetimeSeconds,
       secureCookie,
     }

@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import { loginInput } from '../shared/validation.js';
 import type { Login } from './login-service.js';
+import { sessionCookieName, sessionCookieOptions } from './session-cookie.js';
 
 export type LoginOptions = {
   login: Login;
@@ -39,11 +40,8 @@ export function createLoginHandler(options?: LoginOptions): RequestHandler {
         });
         return;
       }
-      response.cookie('diu_session', result.token, {
-        httpOnly: true,
-        secure: options.secureCookie,
-        sameSite: 'lax',
-        path: '/',
+      response.cookie(sessionCookieName, result.token, {
+        ...sessionCookieOptions(options.secureCookie),
         maxAge: options.sessionLifetimeSeconds * 1000,
       });
       response.status(200).json({ data: { account: result.account, csrfToken: result.csrfToken } });

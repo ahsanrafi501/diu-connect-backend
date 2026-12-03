@@ -11,6 +11,13 @@ export class AccountRepository {
     });
   }
 
+  findVerifiedAccount(id: string) {
+    return this.database.account.findUnique({
+      where: { id, emailVerifiedAt: { not: null } },
+      select: { id: true, email: true, emailVerifiedAt: true },
+    });
+  }
+
   async hasVerifiedAccount(email: string): Promise<boolean> {
     const account = await this.database.account.findUnique({
       where: { email },

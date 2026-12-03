@@ -62,6 +62,11 @@ A successful sign-in returns the account and sets the HttpOnly `diu_session`
 cookie. The session expires in Redis and in the browser after
 `SESSION_TTL_SECONDS` (seven days by default). Production cookies require HTTPS.
 
+Use `GET /api/v1/auth/me` with the session cookie to read the signed-in account
+and its CSRF token. Send the same cookie and the token in the `X-CSRF-Token`
+header to `POST /api/v1/auth/logout`. Logout removes that session from Redis
+and clears the browser cookie.
+
 ## Run the HTTP checks
 
 Run `npm test` to compile the backend and check its HTTP responses. The tests
