@@ -15,19 +15,24 @@ export class McpTokenStore {
     private readonly sessions: Pick<SessionStore, 'findByDigest'>,
   ) {}
 
-  async issue(sessionToken: string) {
+  async issue(sessionToken: string, allowProfileChanges: boolean) {
     const accessToken = randomBytes(32).toString('base64url');
-    const saved = await this.redis.set(tokenKey(accessToken), digestSessionToken(sessionToken), {
+    const digest = digestSessionToken(sessionToken);
+    // The original plain digest grants read access only.
+    const value = allowProfileChanges ? `profile-change:${digest}` : digest;
+    const saved = await this.redis.set(tokenKey(accessToken), value, {
       condition: 'NX', expiration: { type: 'EX', value: expiresIn },
     });
     if (saved !== 'OK') throw new Error('Could not issue an MCP token.');
-    return { accessToken, tokenType: 'Bearer', expiresIn };
+    return { accessToken, tokenType: 'Bearer', expiresIn, allowProfileChanges };
   }
 
-  async findAccountId(accessToken: string): Promise<string | null> {
-    const sessionDigest = await this.redis.get(tokenKey(accessToken));
+  async findSession(accessToken: string) {
+    const value = await this.redis.get(tokenKey(accessToken));
+    const match = /^(profile-change:)?([a-f0-9]{64})$/.exec(value ?? '');
+    const sessionDigest = match?.[2];
     if (!sessionDigest) return null;
     const session = await this.sessions.findByDigest(sessionDigest);
-    return session?.accountId ?? null;
+    return session ? { accountId: session.accountId, sessionDigest, allowProfileChanges: Boolean(match[1]) } : null;
   }
 }

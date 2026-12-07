@@ -2,7 +2,7 @@
 
 DIU Connect is a software engineering final-year project for the Daffodil International University community. It connects students, alumni, and faculty around collaboration projects and career opportunities.
 
-This repository contains the TypeScript and Express backend and its Prisma schema for PostgreSQL. Redis is connected for upcoming email verification work. The frontend has its own repository.
+This repository contains the TypeScript and Express backend and its Prisma schema for PostgreSQL. Redis stores email verification challenges, sessions and temporary MCP data. The frontend has its own repository.
 
 ## Run the API
 
@@ -21,7 +21,7 @@ For example, run `PORT=4001 npm run dev` and open
 
 ## Set up the account database
 
-Create an empty PostgreSQL database and start Redis. Copy `.env.example` to
+Create an empty PostgreSQL database and start Redis 6.2 or later. Copy `.env.example` to
 `.env` and set `DATABASE_URL` and `REDIS_URL` for those services. Use a
 `rediss://` URL if your Redis server requires TLS. Then run:
 
@@ -170,7 +170,18 @@ session ends or the member is suspended.
 
 `get_my_profile` reads the signed-in member’s profile. `search_network` takes a
 `kind` of `members`, `projects` or `opportunities` and supports `query`, `page`
-and `limit`. It applies the website’s search visibility rules. This release
+and `limit`. It applies the website’s search visibility rules.
+
+Tokens are read-only by default. To let a client draft edits, send
+`{"allowProfileChanges":true}` when requesting a token. The client can then
+call `prepare_my_profile_change` with a `changes` object containing editable
+profile fields. The tool returns the exact proposed fields and two API paths.
+From the same signed-in session, use `GET` on `previewPath` to review the
+proposal. To save it, send `POST` to `approvalPath` with the session cookie and
+`X-CSRF-Token`. The approval uses the stored changes and needs no request body.
+
+Proposals expire after five minutes and can be used once. If the profile has
+changed since the proposal was created, request a new proposal. This release
 supports manual bearer-token configuration and has no ChatGPT OAuth setup.
 
 ## Run the HTTP checks

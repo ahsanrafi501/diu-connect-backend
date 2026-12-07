@@ -14,6 +14,7 @@ import { readConfig } from './config/env.js';
 import { createRedis } from './config/redis.js';
 import { ConnectionRepository } from './connections/connection-repository.js';
 import { McpTokenStore } from './mcp/mcp-token-store.js';
+import { ProfileChangeStore } from './mcp/profile-change-store.js';
 import { MessageRepository } from './messages/message-repository.js';
 import { ReportRepository } from './moderation/report-repository.js';
 import { OpportunityRepository } from './opportunities/opportunity-repository.js';
@@ -88,7 +89,7 @@ const opportunities = database ? new OpportunityRepository(database) : undefined
 const affiliations = database ? new AffiliationRepository(database) : undefined;
 const reports = database ? new ReportRepository(database) : undefined;
 const mcp = accounts && redis && sessions && profiles && projects && opportunities
-  ? { accounts, tokens: new McpTokenStore(redis, sessions), profiles, projects, opportunities }
+  ? { accounts, tokens: new McpTokenStore(redis, sessions), profiles, projects, opportunities, profileChanges: new ProfileChangeStore(redis) }
   : undefined;
 const app = createApp(checkReadiness, register, verifyEmail, login, profiles, connections, messages, projects, applications, opportunities, affiliations, reports, mcp);
 const server = app.listen(port, () => {

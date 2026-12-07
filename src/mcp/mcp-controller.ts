@@ -7,15 +7,21 @@ import { withVerifiedMember } from '../auth/member-handler.js';
 import type { SessionAccess } from '../auth/session-controller.js';
 import type { OpportunityAccess } from '../opportunities/opportunity-repository.js';
 import type { ProfileAccess } from '../profiles/profile-repository.js';
+import { editableProfile, profilePatch } from '../profiles/profile-validation.js';
 import type { ProjectAccess } from '../projects/project-repository.js';
 import type { McpTokenStore } from './mcp-token-store.js';
+import { createProfileChangeHandlers, profileChangesPath } from './profile-change-controller.js';
+import type { ProfileChangeStore } from './profile-change-store.js';
+
+const tokenOptions = z.strictObject({ allowProfileChanges: z.boolean().default(false) });
 
 export interface McpAccess {
   accounts: Pick<AccountRepository, 'findVerifiedAccount'>;
-  tokens: Pick<McpTokenStore, 'issue' | 'findAccountId'>;
-  profiles: Pick<ProfileAccess, 'findOwn' | 'searchVisible'>;
+  tokens: Pick<McpTokenStore, 'issue' | 'findSession'>;
+  profiles: Pick<ProfileAccess, 'findOwn' | 'searchVisible' | 'saveOwn'>;
   projects: Pick<ProjectAccess, 'list'>;
   opportunities: Pick<OpportunityAccess, 'list'>;
+  profileChanges: Pick<ProfileChangeStore, 'create' | 'read'>;
 }
 
 function toolResult(data: unknown) {
@@ -64,12 +70,38 @@ function registerReadTools(server: McpServer, access: McpAccess, accountId: stri
   });
 }
 
+function registerProfileProposalTool(server: McpServer, access: McpAccess, accountId: string, sessionDigest: string) {
+  server.registerTool('prepare_my_profile_change', {
+    description: 'Propose a change to your own DIU Connect profile. The member must review and approve it in their signed-in session. This tool never saves the profile.',
+    inputSchema: { changes: editableProfile },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, async ({ changes }) => {
+    const profile = await access.profiles.findOwn(accountId);
+    const patch = profilePatch.safeParse({ ...changes, expectedVersion: profile?.version ?? 0 });
+    if (!patch.success) {
+      return { ...toolResult({ error: patch.error.issues[0]?.message ?? 'Invalid profile changes.' }), isError: true };
+    }
+
+    const { id, expiresIn } = await access.profileChanges.create(sessionDigest, patch.data);
+    const previewPath = `${profileChangesPath}/${id}`;
+    return toolResult({ changes: patch.data, saved: false, expiresIn, previewPath, approvalPath: `${previewPath}/approve` });
+  });
+}
+
 export function createMcpRouter(sessions: SessionAccess | undefined, access: McpAccess) {
   const router = Router();
 
-  router.post('/api/v1/auth/mcp-token', withVerifiedMember(sessions, async (_request, response, _accountId, token) => {
-    response.status(201).json({ data: await access.tokens.issue(token) });
+  router.post('/api/v1/auth/mcp-token', withVerifiedMember(sessions, async (request, response, _accountId, token) => {
+    const options = tokenOptions.safeParse(request.body ?? {});
+    if (!options.success) {
+      response.status(400).json({ error: { code: 'INVALID_MCP_OPTIONS', message: 'Invalid MCP token options.' } });
+      return;
+    }
+    response.status(201).json({ data: await access.tokens.issue(token, options.data.allowProfileChanges) });
   }, true));
+  const proposals = createProfileChangeHandlers(sessions, access.profileChanges, access.profiles);
+  router.get(`${profileChangesPath}/:id`, proposals.preview);
+  router.post(`${profileChangesPath}/:id/approve`, proposals.approve);
 
   router.use('/mcp', (request, response, next) => {
     response.setHeader('Cache-Control', 'no-store');
@@ -83,15 +115,16 @@ export function createMcpRouter(sessions: SessionAccess | undefined, access: Mcp
 
   router.post('/mcp', async (request, response) => {
     const bearer = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.get('Authorization') ?? '')?.[1];
-    const accountId = bearer ? await access.tokens.findAccountId(bearer) : null;
-    if (!accountId || !await access.accounts.findVerifiedAccount(accountId)) {
+    const session = bearer ? await access.tokens.findSession(bearer) : null;
+    if (!session || !await access.accounts.findVerifiedAccount(session.accountId)) {
       response.setHeader('WWW-Authenticate', 'Bearer');
       response.status(401).json({ error: 'A valid DIU Connect MCP token is required.' });
       return;
     }
 
     const server = new McpServer({ name: 'diu-connect', version: '1.0.0' });
-    registerReadTools(server, access, accountId);
+    registerReadTools(server, access, session.accountId);
+    if (session.allowProfileChanges) registerProfileProposalTool(server, access, session.accountId, session.sessionDigest);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
