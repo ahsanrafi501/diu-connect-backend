@@ -15,7 +15,7 @@ const projectRoles = {
 
 type ProjectWithRoles = Prisma.ProjectGetPayload<{ include: typeof projectRoles }>;
 
-function openProjects(): Prisma.ProjectWhereInput {
+export function openProjects(): Prisma.ProjectWhereInput {
   return {
     status: 'OPEN',
     owner: { emailVerifiedAt: { not: null } },

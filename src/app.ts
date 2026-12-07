@@ -11,6 +11,8 @@ import { createConnectionHandlers } from './connections/connection-controller.js
 import type { ConnectionAccess } from './connections/connection-repository.js';
 import { createMessageHandlers } from './messages/message-controller.js';
 import type { MessageAccess } from './messages/message-repository.js';
+import { createReportHandlers } from './moderation/report-controller.js';
+import type { ReportAccess } from './moderation/report-repository.js';
 import { handleError, notFound } from './middleware/errors.js';
 import { createOpportunityHandlers } from './opportunities/opportunity-controller.js';
 import type { OpportunityAccess } from './opportunities/opportunity-repository.js';
@@ -33,6 +35,7 @@ export function createApp(
   applications?: ApplicationAccess,
   opportunities?: OpportunityAccess,
   affiliations?: AffiliationAccess,
+  reports?: ReportAccess,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -102,6 +105,9 @@ export function createApp(
   app.post('/api/v1/affiliations', affiliation.submit);
   app.get('/api/v1/moderation/verifications', affiliation.pending);
   app.post('/api/v1/moderation/verifications/:id/decision', affiliation.review);
+  const report = createReportHandlers(login?.sessions, reports);
+  app.post('/api/v1/reports', report.submit);
+  app.get('/api/v1/moderation/reports', report.pending);
 
   app.use(notFound);
   app.use(handleError);

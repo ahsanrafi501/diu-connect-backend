@@ -142,6 +142,15 @@ rejection or revocation with a reason at
 their own request. Institutional identifiers and evidence references are
 available to the submitting member and moderators.
 
+## Submit community reports
+
+Use `POST /api/v1/reports` with a reason and exactly one target ID
+(`targetAccountId`, `targetProjectId`, `targetOpportunityId` or `targetMessageId`).
+The member must be able to view the target. Reporting a direct message requires
+being its recipient in an accepted connection. Each member can have one open
+report per target. Configured moderators can view the paginated queue through
+`GET /api/v1/moderation/reports`.
+
 ## Run the HTTP checks
 
 Run `npm test` to compile the backend and check its HTTP responses. The tests

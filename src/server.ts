@@ -14,6 +14,7 @@ import { readConfig } from './config/env.js';
 import { createRedis } from './config/redis.js';
 import { ConnectionRepository } from './connections/connection-repository.js';
 import { MessageRepository } from './messages/message-repository.js';
+import { ReportRepository } from './moderation/report-repository.js';
 import { OpportunityRepository } from './opportunities/opportunity-repository.js';
 import { ProfileRepository } from './profiles/profile-repository.js';
 import { ApplicationRepository } from './projects/application-repository.js';
@@ -48,6 +49,7 @@ const checkReadiness = database && redis
         database.$queryRaw`SELECT "id" FROM "ProjectApplication" LIMIT 0`,
         database.$queryRaw`SELECT o."id" FROM "Opportunity" o JOIN "OpportunitySkill" os ON os."opportunityId" = o."id" JOIN "SavedOpportunity" s ON s."opportunityId" = o."id" LIMIT 0`,
         database.$queryRaw`SELECT v."id" FROM "VerificationRequest" v JOIN "Affiliation" a ON a."id" = v."affiliationId" JOIN "Department" d ON d."id" = a."departmentId" LIMIT 0`,
+        database.$queryRaw`SELECT "id" FROM "Report" LIMIT 0`,
         redis.ping(),
       ]);
     }
@@ -82,7 +84,8 @@ const projects = database ? new ProjectRepository(database) : undefined;
 const applications = database ? new ApplicationRepository(database) : undefined;
 const opportunities = database ? new OpportunityRepository(database) : undefined;
 const affiliations = database ? new AffiliationRepository(database) : undefined;
-const app = createApp(checkReadiness, register, verifyEmail, login, profiles, connections, messages, projects, applications, opportunities, affiliations);
+const reports = database ? new ReportRepository(database) : undefined;
+const app = createApp(checkReadiness, register, verifyEmail, login, profiles, connections, messages, projects, applications, opportunities, affiliations, reports);
 const server = app.listen(port, () => {
   console.log(`DIU Connect API listening on port ${port}`);
 });

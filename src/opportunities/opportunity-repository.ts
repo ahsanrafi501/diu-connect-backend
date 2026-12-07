@@ -17,7 +17,7 @@ async function requirePublisher(tx: Prisma.TransactionClient, authorId: string) 
   }
 }
 
-function openOpportunities(): Prisma.OpportunityWhereInput {
+export function openOpportunities(): Prisma.OpportunityWhereInput {
   return {
     status: 'OPEN',
     author: { emailVerifiedAt: { not: null } },

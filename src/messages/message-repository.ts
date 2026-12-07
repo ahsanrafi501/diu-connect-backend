@@ -3,7 +3,7 @@ import type { createDatabase } from '../config/database.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { pageQuery } from '../shared/validation.js';
 
-async function canAccessConversation(tx: Prisma.TransactionClient, conversationId: string, viewerId: string) {
+export async function canAccessConversation(tx: Prisma.TransactionClient, conversationId: string, viewerId: string) {
   // Lock the connection until the read or write completes so removal cannot overtake it.
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT v."id"

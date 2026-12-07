@@ -24,6 +24,8 @@ model Account {
   savedOpportunities  SavedOpportunity[]
   affiliations         Affiliation[]
   reviewedVerifications VerificationRequest[] @relation("VerificationReviewer")
+  submittedReports Report[] @relation("ReportAuthor")
+  receivedReports  Report[] @relation("ReportedAccount")
 }
 
 enum Visibility {
@@ -122,6 +124,7 @@ model Message {
   createdAt      DateTime     @default(now()) @db.Timestamptz(3)
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender         Account      @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  reports        Report[]
 
   @@index([conversationId, createdAt(sort: Desc), id])
   @@index([senderId])
@@ -144,6 +147,7 @@ model Project {
   createdAt        DateTime      @default(now()) @db.Timestamptz(3)
   expiresAt        DateTime?     @db.Timestamptz(3)
   roles            ProjectRole[]
+  reports          Report[]
 
   @@index([status, createdAt])
   @@index([ownerId, createdAt])
@@ -216,6 +220,7 @@ model Opportunity {
   createdAt      DateTime           @default(now()) @db.Timestamptz(3)
   skills         OpportunitySkill[]
   savedBy        SavedOpportunity[]
+  reports        Report[]
 
   @@index([status, createdAt])
   @@index([authorId, createdAt])
@@ -295,4 +300,29 @@ model VerificationRequest {
   @@index([status, submittedAt])
   @@index([affiliationId])
   @@index([reviewerId])
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+model Report {
+  id                  String       @id @default(uuid()) @db.Uuid
+  reporterId          String       @db.Uuid
+  targetAccountId     String?      @db.Uuid
+  targetProjectId     String?      @db.Uuid
+  targetOpportunityId String?      @db.Uuid
+  targetMessageId     String?      @db.Uuid
+  reason              String       @db.VarChar(3000)
+  status              ReportStatus @default(OPEN)
+  createdAt           DateTime     @default(now()) @db.Timestamptz(3)
+  reporter            Account      @relation("ReportAuthor", fields: [reporterId], references: [id], onDelete: Restrict)
+  targetAccount       Account?     @relation("ReportedAccount", fields: [targetAccountId], references: [id], onDelete: Restrict)
+  targetProject       Project?     @relation(fields: [targetProjectId], references: [id], onDelete: Restrict)
+  targetOpportunity   Opportunity? @relation(fields: [targetOpportunityId], references: [id], onDelete: Restrict)
+  targetMessage       Message?     @relation(fields: [targetMessageId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
 }
