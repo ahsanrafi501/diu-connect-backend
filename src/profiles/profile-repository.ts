@@ -6,6 +6,14 @@ import { visibleProfiles } from './profile-visibility.js';
 const profileTags = {
   skills: { select: { skill: true }, orderBy: { skill: { name: 'asc' } } },
   interests: { select: { interest: true }, orderBy: { interest: { name: 'asc' } } },
+  account: { select: { affiliations: {
+    where: { verificationRequests: { some: { status: 'APPROVED' } } },
+    select: {
+      id: true, kind: true, startYear: true, endYear: true,
+      department: { select: { code: true, name: true } },
+      verificationRequests: { where: { status: 'APPROVED' }, select: { id: true } },
+    },
+  } } },
 } satisfies Prisma.ProfileInclude;
 
 export class UnknownProfileTagError extends Error {}
@@ -46,11 +54,12 @@ export class ProfileRepository {
   }
 
   async catalog() {
-    const [skills, interests] = await Promise.all([
+    const [skills, interests, departments] = await Promise.all([
       this.database.skill.findMany({ orderBy: { name: 'asc' } }),
       this.database.interest.findMany({ orderBy: { name: 'asc' } }),
+      this.database.department.findMany({ orderBy: { name: 'asc' } }),
     ]);
-    return { departments: [], skills, interests };
+    return { departments, skills, interests };
   }
 
   async saveOwn(accountId: string, patch: ProfilePatch) {

@@ -14,7 +14,7 @@ test('profile writes use the signed-in account and enforce CSRF and field valida
   const searchCalls = [];
   const visibleProfile = {
     accountId: visibleId, displayName: 'DIU Alumni', visibility: 'MEMBERS', version: 1,
-    skills: [], interests: [],
+    skills: [], interests: [], account: { affiliations: [] },
   };
   const skill = { id: randomUUID(), name: 'React' };
   const interest = { id: randomUUID(), name: 'Design' };
@@ -38,6 +38,7 @@ test('profile writes use the signed-in account and enforce CSRF and field valida
         accountId: id, displayName: patch.displayName, visibility: patch.visibility, version: 1,
         skills: (patch.skillIds ?? []).map(() => ({ skill })),
         interests: (patch.interestIds ?? []).map(() => ({ interest })),
+        account: { affiliations: [] },
       };
     },
     async searchVisible(id, query) {

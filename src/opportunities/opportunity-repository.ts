@@ -1,3 +1,4 @@
+import { hasPublishingAffiliation } from '../affiliations/affiliation-repository.js';
 import type { createDatabase } from '../config/database.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { visibleProfiles } from '../profiles/profile-visibility.js';
@@ -8,6 +9,13 @@ const includeSkills = {
 } satisfies Prisma.OpportunityInclude;
 
 type OpportunityWithSkills = Prisma.OpportunityGetPayload<{ include: typeof includeSkills }>;
+export class PublisherRequiredError extends Error {}
+
+async function requirePublisher(tx: Prisma.TransactionClient, authorId: string) {
+  if (!(await hasPublishingAffiliation(tx, authorId))) {
+    throw new PublisherRequiredError('An approved alumni or faculty affiliation is required.');
+  }
+}
 
 function openOpportunities(): Prisma.OpportunityWhereInput {
   return {
@@ -56,21 +64,29 @@ export class OpportunityRepository {
   }
 
   async create(authorId: string, { skillIds = [], ...fields }: OpportunityInput) {
-    if (skillIds.length > 0 && await this.database.skill.count({ where: { id: { in: skillIds } } }) !== skillIds.length) {
-      return null;
-    }
     const names = await this.authorNames(authorId, [authorId]);
-    const row = await this.database.opportunity.create({
-      data: { ...fields, authorId, skills: { create: skillIds.map((skillId) => ({ skillId })) } },
-      include: includeSkills,
+    const row = await this.database.$transaction(async (tx) => {
+      await requirePublisher(tx, authorId);
+      if (skillIds.length > 0 && await tx.skill.count({ where: { id: { in: skillIds } } }) !== skillIds.length) {
+        return null;
+      }
+      return tx.opportunity.create({
+        data: { ...fields, authorId, skills: { create: skillIds.map((skillId) => ({ skillId })) } },
+        include: includeSkills,
+      });
     });
-    return withAuthor(row, names);
+    return row ? withAuthor(row, names) : null;
   }
 
   async change(authorId: string, id: string, fields: OpportunityPatch | { status: 'CLOSED' }) {
     const names = await this.authorNames(authorId, [authorId]);
     const row = await this.database.$transaction(async (tx) => {
-      const result = await tx.opportunity.updateMany({ where: { id, authorId, status: 'OPEN' }, data: fields });
+      const where = { id, authorId, status: 'OPEN' as const };
+      if (!('status' in fields)) {
+        if (!(await tx.opportunity.findFirst({ where, select: { id: true } }))) return null;
+        await requirePublisher(tx, authorId);
+      }
+      const result = await tx.opportunity.updateMany({ where, data: fields });
       return result.count === 1 ? tx.opportunity.findUniqueOrThrow({ where: { id }, include: includeSkills }) : null;
     });
     return row ? withAuthor(row, names) : null;

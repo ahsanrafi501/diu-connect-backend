@@ -4,13 +4,6 @@ import { entityId } from '../shared/validation.js';
 import { UnknownProfileTagError, type ProfileAccess } from './profile-repository.js';
 import { profilePatch, profileSearch } from './profile-validation.js';
 
-function profileResponse(profile: NonNullable<Awaited<ReturnType<ProfileAccess['findOwn']>>>) {
-  return {
-    ...profile,
-    account: { affiliations: [] },
-  };
-}
-
 export function createProfileHandlers(sessions?: SessionAccess, profiles?: ProfileAccess) {
   return {
     catalog: withVerifiedMember(sessions, async (_request, response) => {
@@ -20,7 +13,7 @@ export function createProfileHandlers(sessions?: SessionAccess, profiles?: Profi
     current: withVerifiedMember(sessions, async (_request, response, accountId) => {
       if (!profiles) throw new Error('Profile storage is unavailable.');
       const profile = await profiles.findOwn(accountId);
-      response.status(200).json({ data: profile ? profileResponse(profile) : null });
+      response.status(200).json({ data: profile });
     }),
     search: withVerifiedMember(sessions, async (request, response, accountId) => {
       const query = profileSearch.safeParse(request.query);
@@ -30,7 +23,7 @@ export function createProfileHandlers(sessions?: SessionAccess, profiles?: Profi
       }
       if (!profiles) throw new Error('Profile storage is unavailable.');
       const results = await profiles.searchVisible(accountId, query.data);
-      response.status(200).json({ data: results.map(profileResponse) });
+      response.status(200).json({ data: results });
     }),
     detail: withVerifiedMember(sessions, async (request, response, accountId) => {
       const target = entityId.safeParse(request.params.accountId);
@@ -44,7 +37,7 @@ export function createProfileHandlers(sessions?: SessionAccess, profiles?: Profi
         response.status(404).json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profile not found.' } });
         return;
       }
-      response.status(200).json({ data: profileResponse(profile) });
+      response.status(200).json({ data: profile });
     }),
     save: withVerifiedMember(sessions, async (request, response, accountId) => {
       const parsed = profilePatch.safeParse(request.body);
@@ -68,7 +61,7 @@ export function createProfileHandlers(sessions?: SessionAccess, profiles?: Profi
         });
         return;
       }
-      response.status(200).json({ data: profileResponse(profile) });
+      response.status(200).json({ data: profile });
     }, true),
   };
 }

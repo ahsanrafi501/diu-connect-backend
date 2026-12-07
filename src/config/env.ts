@@ -1,5 +1,6 @@
 import { createSecretKey } from 'node:crypto';
 import { z } from 'zod';
+import { universityEmail } from '../shared/validation.js';
 
 function readPort(value: string, name: string): number {
   const port = Number(value);
@@ -72,8 +73,14 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
   if (!/^\d+$/.test(rawLifetime) || sessionLifetimeSeconds < 300 || sessionLifetimeSeconds > 2_592_000) {
     throw new Error('SESSION_TTL_SECONDS must be between 300 and 2592000 seconds.');
   }
+  const moderators = new Set<string>();
+  for (const entry of (env.MODERATOR_EMAILS ?? '').split(',').filter((value) => value.trim())) {
+    const address = universityEmail.safeParse(entry);
+    if (!address.success) throw new Error('MODERATOR_EMAILS must contain only valid DIU email addresses.');
+    moderators.add(address.data);
+  }
   return {
     port, databaseUrl, redisUrl, smtp: readSmtpConfig(env), verificationKey,
-    sessionLifetimeSeconds, secureCookie: env.NODE_ENV === 'production',
+    sessionLifetimeSeconds, secureCookie: env.NODE_ENV === 'production', moderators,
   };
 }

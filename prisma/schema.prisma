@@ -22,6 +22,8 @@ model Account {
   projectApplications ProjectApplication[]
   opportunities       Opportunity[]
   savedOpportunities  SavedOpportunity[]
+  affiliations         Affiliation[]
+  reviewedVerifications VerificationRequest[] @relation("VerificationReviewer")
 }
 
 enum Visibility {
@@ -239,4 +241,58 @@ model SavedOpportunity {
   @@id([accountId, opportunityId])
   @@index([accountId, savedAt])
   @@index([opportunityId])
+}
+
+enum AffiliationKind {
+  STUDENT
+  ALUMNUS
+  FACULTY
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVOKED
+}
+
+model Department {
+  id           String        @id @default(uuid()) @db.Uuid
+  code         String        @unique @db.VarChar(20)
+  name         String        @db.VarChar(120)
+  affiliations Affiliation[]
+}
+
+model Affiliation {
+  id                      String                @id @default(uuid()) @db.Uuid
+  accountId               String                @db.Uuid
+  departmentId            String                @db.Uuid
+  kind                    AffiliationKind
+  institutionalIdentifier String?               @db.VarChar(100)
+  startYear               Int
+  endYear                 Int?
+  account                 Account               @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  department              Department            @relation(fields: [departmentId], references: [id])
+  verificationRequests    VerificationRequest[]
+
+  @@index([accountId])
+  @@index([departmentId])
+}
+
+model VerificationRequest {
+  id            String             @id @default(uuid()) @db.Uuid
+  affiliationId String             @db.Uuid
+  reviewerId    String?            @db.Uuid
+  status        VerificationStatus @default(PENDING)
+  evidenceRef   String?            @db.VarChar(2048)
+  reviewReason  String?            @db.VarChar(2000)
+  submittedAt   DateTime           @default(now()) @db.Timestamptz(3)
+  reviewedAt    DateTime?          @db.Timestamptz(3)
+  revokedAt     DateTime?          @db.Timestamptz(3)
+  affiliation   Affiliation        @relation(fields: [affiliationId], references: [id], onDelete: Cascade)
+  reviewer      Account?           @relation("VerificationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([status, submittedAt])
+  @@index([affiliationId])
+  @@index([reviewerId])
 }

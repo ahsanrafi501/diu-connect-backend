@@ -11,6 +11,7 @@ export function matchesCsrfToken(supplied: string | undefined, expected: string)
 export function createSessionService(
   accounts: Pick<AccountRepository, 'findVerifiedAccount'>,
   sessions: Pick<SessionStore, 'find' | 'revoke'>,
+  moderators: ReadonlySet<string> = new Set(),
 ) {
   return {
     async current(token: string) {
@@ -19,7 +20,10 @@ export function createSessionService(
       const account = await accounts.findVerifiedAccount(session.accountId);
       if (!account) return null;
       return {
-        account: { ...account, status: 'ACTIVE', accessRoles: [] },
+        account: {
+          ...account, status: 'ACTIVE',
+          accessRoles: moderators.has(account.email) ? [{ role: { code: 'MODERATOR' as const } }] : [],
+        },
         csrfToken: session.csrfToken,
       };
     },

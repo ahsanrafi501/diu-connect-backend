@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { createApp } from './app.js';
+import { AffiliationRepository } from './affiliations/affiliation-repository.js';
 import { AccountRepository } from './auth/account-repository.js';
 import { createEmailVerificationService } from './auth/email-verification-service.js';
 import { createLoginService } from './auth/login-service.js';
@@ -18,7 +19,7 @@ import { ProfileRepository } from './profiles/profile-repository.js';
 import { ApplicationRepository } from './projects/application-repository.js';
 import { ProjectRepository } from './projects/project-repository.js';
 
-const { port, databaseUrl, redisUrl, smtp, verificationKey, sessionLifetimeSeconds, secureCookie } = readConfig();
+const { port, databaseUrl, redisUrl, smtp, verificationKey, sessionLifetimeSeconds, secureCookie, moderators } = readConfig();
 const database = databaseUrl ? createDatabase(databaseUrl) : undefined;
 const redis = redisUrl ? createRedis(redisUrl) : undefined;
 const accounts = database ? new AccountRepository(database) : undefined;
@@ -46,6 +47,7 @@ const checkReadiness = database && redis
         database.$queryRaw`SELECT r."id" FROM "Project" p JOIN "ProjectRole" r ON r."projectId" = p."id" JOIN "ProjectRoleSkill" s ON s."projectRoleId" = r."id" LIMIT 0`,
         database.$queryRaw`SELECT "id" FROM "ProjectApplication" LIMIT 0`,
         database.$queryRaw`SELECT o."id" FROM "Opportunity" o JOIN "OpportunitySkill" os ON os."opportunityId" = o."id" JOIN "SavedOpportunity" s ON s."opportunityId" = o."id" LIMIT 0`,
+        database.$queryRaw`SELECT v."id" FROM "VerificationRequest" v JOIN "Affiliation" a ON a."id" = v."affiliationId" JOIN "Department" d ON d."id" = a."departmentId" LIMIT 0`,
         redis.ping(),
       ]);
     }
@@ -67,7 +69,7 @@ const verifyEmail = accounts && challenges && verificationKey
 const login = accounts && sessions
   ? {
       login: createLoginService(accounts, sessions),
-      sessions: createSessionService(accounts, sessions),
+      sessions: createSessionService(accounts, sessions, moderators),
       sessionLifetimeSeconds,
       secureCookie,
     }
@@ -79,7 +81,8 @@ const messages = database ? new MessageRepository(database) : undefined;
 const projects = database ? new ProjectRepository(database) : undefined;
 const applications = database ? new ApplicationRepository(database) : undefined;
 const opportunities = database ? new OpportunityRepository(database) : undefined;
-const app = createApp(checkReadiness, register, verifyEmail, login, profiles, connections, messages, projects, applications, opportunities);
+const affiliations = database ? new AffiliationRepository(database) : undefined;
+const app = createApp(checkReadiness, register, verifyEmail, login, profiles, connections, messages, projects, applications, opportunities, affiliations);
 const server = app.listen(port, () => {
   console.log(`DIU Connect API listening on port ${port}`);
 });

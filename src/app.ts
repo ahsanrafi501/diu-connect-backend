@@ -1,4 +1,6 @@
 import express from 'express';
+import { createAffiliationHandlers } from './affiliations/affiliation-controller.js';
+import type { AffiliationAccess } from './affiliations/affiliation-repository.js';
 import { createEmailVerificationHandler } from './auth/email-verification-controller.js';
 import type { VerifyEmail } from './auth/email-verification-service.js';
 import { createLoginHandler, type LoginOptions } from './auth/login-controller.js';
@@ -30,6 +32,7 @@ export function createApp(
   projects?: ProjectAccess,
   applications?: ApplicationAccess,
   opportunities?: OpportunityAccess,
+  affiliations?: AffiliationAccess,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -94,6 +97,11 @@ export function createApp(
   app.post('/api/v1/opportunities/:id/close', opportunity.close);
   app.put('/api/v1/opportunities/:id/save', opportunity.save);
   app.delete('/api/v1/opportunities/:id/save', opportunity.unsave);
+  const affiliation = createAffiliationHandlers(login?.sessions, affiliations);
+  app.get('/api/v1/affiliations', affiliation.mine);
+  app.post('/api/v1/affiliations', affiliation.submit);
+  app.get('/api/v1/moderation/verifications', affiliation.pending);
+  app.post('/api/v1/moderation/verifications/:id/decision', affiliation.review);
 
   app.use(notFound);
   app.use(handleError);

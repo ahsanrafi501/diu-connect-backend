@@ -123,11 +123,24 @@ unexpired project and a place remaining in that role.
 ## Browse and save opportunities
 
 Verified members can search open listings with `GET /api/v1/opportunities`.
-Publish at `POST /api/v1/opportunities`. Authors can update or close their own
-open listings. This increment uses verified email as publishing eligibility.
+Members with an approved alumni or faculty affiliation can publish at
+`POST /api/v1/opportunities` and update their own open listings. Authors can
+close their listings even after their publishing eligibility changes.
 Bookmark a listing with `PUT /api/v1/opportunities/:id/save` and remove the
 bookmark with `DELETE` on the same path. `GET /api/v1/opportunities/saved`
 lists your saved listings that are still open and within their deadline.
+
+## Verify academic affiliations
+
+`GET /api/v1/catalog` includes departments. Submit your affiliation to
+`POST /api/v1/affiliations` and read its status at the same path with `GET`.
+Set `MODERATOR_EMAILS` to comma-separated, authorized DIU addresses. Those
+accounts gain review access after email verification. Moderators can see pending
+requests at `GET /api/v1/moderation/verifications` and record an approval,
+rejection or revocation with a reason at
+`POST /api/v1/moderation/verifications/:id/decision`. A moderator cannot review
+their own request. Institutional identifiers and evidence references are
+available to the submitting member and moderators.
 
 ## Run the HTTP checks
 

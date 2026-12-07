@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { withVerifiedMember } from '../auth/member-handler.js';
 import type { SessionAccess } from '../auth/session-controller.js';
 import { entityId, pageQuery } from '../shared/validation.js';
-import type { OpportunityAccess } from './opportunity-repository.js';
+import { PublisherRequiredError, type OpportunityAccess } from './opportunity-repository.js';
 import { opportunityInput, opportunityPatch, opportunityQuery } from './opportunity-validation.js';
 
 function invalid(response: Response, message: string): void {
@@ -19,7 +19,12 @@ export function createOpportunityHandlers(sessions?: SessionAccess, opportunitie
     write = false,
   ) => withVerifiedMember(sessions, async (request, response, viewerId) => {
     if (!opportunities) throw new Error('Opportunity storage is unavailable.');
-    await handle(request, response, viewerId, opportunities);
+    try {
+      await handle(request, response, viewerId, opportunities);
+    } catch (error) {
+      if (!(error instanceof PublisherRequiredError)) throw error;
+      response.status(403).json({ error: { code: 'PUBLISHER_REQUIRED', message: error.message } });
+    }
   }, write);
 
   const change = (close: boolean) => member(async (request, response, authorId, access) => {
