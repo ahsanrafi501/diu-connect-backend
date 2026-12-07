@@ -151,6 +151,14 @@ being its recipient in an accepted connection. Each member can have one open
 report per target. Configured moderators can view the paginated queue through
 `GET /api/v1/moderation/reports`.
 
+Moderators can record a decision with `type` and `notes` at
+`POST /api/v1/moderation/reports/:id/decision`. Dismiss a report with
+`NO_ACTION`, remove reported content with `REMOVE_CONTENT`, or suspend
+an account reported directly with `SUSPEND_ACCOUNT`. A moderator cannot
+decide a report they filed or a report targeting them or their content.
+The outcome and audit entry are saved together. Use `status=DISMISSED`
+or `status=RESOLVED` on the queue endpoint to view past decisions.
+
 ## Run the HTTP checks
 
 Run `npm test` to compile the backend and check its HTTP responses. The tests

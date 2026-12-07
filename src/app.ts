@@ -107,7 +107,8 @@ export function createApp(
   app.post('/api/v1/moderation/verifications/:id/decision', affiliation.review);
   const report = createReportHandlers(login?.sessions, reports);
   app.post('/api/v1/reports', report.submit);
-  app.get('/api/v1/moderation/reports', report.pending);
+  app.get('/api/v1/moderation/reports', report.list);
+  app.post('/api/v1/moderation/reports/:id/decision', report.decide);
 
   app.use(notFound);
   app.use(handleError);

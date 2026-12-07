@@ -18,7 +18,7 @@ type ProjectWithRoles = Prisma.ProjectGetPayload<{ include: typeof projectRoles 
 export function openProjects(): Prisma.ProjectWhereInput {
   return {
     status: 'OPEN',
-    owner: { emailVerifiedAt: { not: null } },
+    owner: { status: 'ACTIVE', emailVerifiedAt: { not: null } },
     OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
   };
 }
@@ -31,7 +31,7 @@ export class ProjectRepository {
     const match = { contains, mode: 'insensitive' as const };
     const projects = await this.database.project.findMany({
       where: {
-        ...(own ? { ownerId: viewerId } : openProjects()),
+        ...(own ? { ownerId: viewerId, status: { not: 'REMOVED' } } : openProjects()),
         ...(q ? { AND: { OR: [{ title: match }, { description: match }, { roles: { some: { title: match } } }] } } : {}),
       },
       include: projectRoles,
@@ -44,7 +44,7 @@ export class ProjectRepository {
 
   async detail(viewerId: string, id: string) {
     const project = await this.database.project.findFirst({
-      where: { id, OR: [{ ownerId: viewerId }, openProjects()] },
+      where: { id, status: { not: 'REMOVED' }, OR: [{ ownerId: viewerId }, openProjects()] },
       include: projectRoles,
     });
     return project ? (await this.withOwners(viewerId, [project]))[0] ?? null : null;

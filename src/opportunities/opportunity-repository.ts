@@ -20,7 +20,7 @@ async function requirePublisher(tx: Prisma.TransactionClient, authorId: string) 
 export function openOpportunities(): Prisma.OpportunityWhereInput {
   return {
     status: 'OPEN',
-    author: { emailVerifiedAt: { not: null } },
+    author: { status: 'ACTIVE', emailVerifiedAt: { not: null } },
     OR: [{ deadline: null }, { deadline: { gt: new Date() } }],
   };
 }
@@ -57,7 +57,7 @@ export class OpportunityRepository {
 
   async detail(viewerId: string, id: string) {
     const row = await this.database.opportunity.findFirst({
-      where: { id, OR: [{ authorId: viewerId }, openOpportunities()] },
+      where: { id, status: { not: 'REMOVED' }, OR: [{ authorId: viewerId }, openOpportunities()] },
       include: includeSkills,
     });
     return row ? withAuthor(row, await this.authorNames(viewerId, [row.authorId])) : null;

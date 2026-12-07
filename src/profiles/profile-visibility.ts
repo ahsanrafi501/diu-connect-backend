@@ -2,7 +2,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 
 export function visibleProfiles(viewerId: string): Prisma.ProfileWhereInput {
   return {
-    account: { emailVerifiedAt: { not: null } },
+    account: { status: 'ACTIVE', emailVerifiedAt: { not: null } },
     OR: [
       { accountId: viewerId },
       { visibility: 'MEMBERS' },

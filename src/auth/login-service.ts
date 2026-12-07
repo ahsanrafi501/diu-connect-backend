@@ -28,7 +28,7 @@ export function createLoginService(
 
     const account = await accounts.findCredentials(email);
     const validPassword = await verifyPassword(password, account?.passwordHash ?? dummyPasswordHash);
-    if (!account?.emailVerifiedAt || !validPassword) return { status: 'invalid' };
+    if (!account?.emailVerifiedAt || account.status !== 'ACTIVE' || !validPassword) return { status: 'invalid' };
 
     const session = await sessions.create(account.id);
     return {

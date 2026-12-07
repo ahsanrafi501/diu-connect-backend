@@ -26,6 +26,7 @@ async function lockRole(tx: Prisma.TransactionClient, roleId: string) {
     JOIN "Project" p ON p."id" = r."projectId"
     JOIN "Account" a ON a."id" = p."ownerId"
     WHERE r."id" = ${roleId}::uuid
+      AND a."status" = 'ACTIVE'
     FOR UPDATE OF r FOR SHARE OF p
   `;
   return role;
@@ -44,7 +45,10 @@ export class ApplicationRepository {
 
   async list(viewerId: string, { page, limit }: z.infer<typeof pageQuery>) {
     const applications = await this.database.projectApplication.findMany({
-      where: { OR: [{ applicantId: viewerId }, { role: { project: { ownerId: viewerId } } }] },
+      where: {
+        role: { project: { status: { not: 'REMOVED' } } },
+        OR: [{ applicantId: viewerId }, { role: { project: { ownerId: viewerId } } }],
+      },
       include: { role: { include: { project: { select: { id: true, title: true, ownerId: true } } } } },
       orderBy: [{ appliedAt: 'desc' }, { id: 'asc' }],
       skip: (page - 1) * limit,
@@ -107,7 +111,7 @@ export class ApplicationRepository {
       }
       if (decision === 'ACCEPTED') await requireOpening(tx, application.projectRoleId, role);
       const [changed] = await tx.projectApplication.updateManyAndReturn({
-        where: { id, status: 'PENDING', ...(decision === 'ACCEPTED' ? { applicant: { emailVerifiedAt: { not: null } } } : {}) },
+        where: { id, status: 'PENDING', ...(decision === 'ACCEPTED' ? { applicant: { status: 'ACTIVE', emailVerifiedAt: { not: null } } } : {}) },
         data: { status: decision, decidedAt: new Date() },
       });
       if (!changed) throw new ApplicationError(409, 'APPLICATION_UNAVAILABLE', 'The application can no longer be decided.');

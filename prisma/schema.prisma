@@ -12,6 +12,7 @@ model Account {
   email           String    @unique @db.VarChar(254)
   passwordHash    String
   emailVerifiedAt DateTime? @db.Timestamptz(3)
+  status          AccountStatus @default(ACTIVE)
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
   profile         Profile?
@@ -26,6 +27,12 @@ model Account {
   reviewedVerifications VerificationRequest[] @relation("VerificationReviewer")
   submittedReports Report[] @relation("ReportAuthor")
   receivedReports  Report[] @relation("ReportedAccount")
+  moderationActions ModerationAction[]
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
 }
 
 enum Visibility {
@@ -122,6 +129,7 @@ model Message {
   senderId       String       @db.Uuid
   body           String       @db.VarChar(5000)
   createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  removedAt      DateTime?    @db.Timestamptz(3)
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender         Account      @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
   reports        Report[]
@@ -133,6 +141,7 @@ model Message {
 enum ProjectStatus {
   OPEN
   CLOSED
+  REMOVED
 }
 
 model Project {
@@ -203,6 +212,7 @@ model ProjectApplication {
 enum OpportunityStatus {
   OPEN
   CLOSED
+  REMOVED
 }
 
 model Opportunity {
@@ -323,6 +333,26 @@ model Report {
   targetProject       Project?     @relation(fields: [targetProjectId], references: [id], onDelete: Restrict)
   targetOpportunity   Opportunity? @relation(fields: [targetOpportunityId], references: [id], onDelete: Restrict)
   targetMessage       Message?     @relation(fields: [targetMessageId], references: [id], onDelete: Restrict)
+  actions             ModerationAction[]
 
   @@index([status, createdAt])
+}
+
+enum ModerationActionType {
+  NO_ACTION
+  REMOVE_CONTENT
+  SUSPEND_ACCOUNT
+}
+
+model ModerationAction {
+  id          String               @id @default(uuid()) @db.Uuid
+  reportId    String               @unique @db.Uuid
+  moderatorId String               @db.Uuid
+  type        ModerationActionType
+  notes       String               @db.VarChar(3000)
+  createdAt   DateTime             @default(now()) @db.Timestamptz(3)
+  report      Report               @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  moderator   Account              @relation(fields: [moderatorId], references: [id], onDelete: Restrict)
+
+  @@index([moderatorId])
 }

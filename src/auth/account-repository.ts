@@ -7,13 +7,13 @@ export class AccountRepository {
   findCredentials(email: string) {
     return this.database.account.findUnique({
       where: { email },
-      select: { id: true, email: true, passwordHash: true, emailVerifiedAt: true },
+      select: { id: true, email: true, passwordHash: true, emailVerifiedAt: true, status: true },
     });
   }
 
   findVerifiedAccount(id: string) {
     return this.database.account.findUnique({
-      where: { id, emailVerifiedAt: { not: null } },
+      where: { id, status: 'ACTIVE', emailVerifiedAt: { not: null } },
       select: { id: true, email: true, emailVerifiedAt: true },
     });
   }
@@ -36,7 +36,7 @@ export class AccountRepository {
       if (created.count === 1) return true;
 
       const updated = await tx.account.updateMany({
-        where: { email, emailVerifiedAt: null },
+        where: { email, status: 'ACTIVE', emailVerifiedAt: null },
         data: { passwordHash, emailVerifiedAt },
       });
       return updated.count === 1;

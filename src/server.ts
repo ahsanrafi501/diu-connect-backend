@@ -50,6 +50,7 @@ const checkReadiness = database && redis
         database.$queryRaw`SELECT o."id" FROM "Opportunity" o JOIN "OpportunitySkill" os ON os."opportunityId" = o."id" JOIN "SavedOpportunity" s ON s."opportunityId" = o."id" LIMIT 0`,
         database.$queryRaw`SELECT v."id" FROM "VerificationRequest" v JOIN "Affiliation" a ON a."id" = v."affiliationId" JOIN "Department" d ON d."id" = a."departmentId" LIMIT 0`,
         database.$queryRaw`SELECT "id" FROM "Report" LIMIT 0`,
+        database.$queryRaw`SELECT "id" FROM "ModerationAction" LIMIT 0`,
         redis.ping(),
       ]);
     }

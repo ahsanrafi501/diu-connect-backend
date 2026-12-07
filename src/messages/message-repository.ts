@@ -16,6 +16,8 @@ export async function canAccessConversation(tx: Prisma.TransactionClient, conver
       AND ${viewerId}::uuid IN (c."requesterId", c."recipientId")
       AND sender."emailVerifiedAt" IS NOT NULL
       AND recipient."emailVerifiedAt" IS NOT NULL
+      AND sender."status" = 'ACTIVE'
+      AND recipient."status" = 'ACTIVE'
     FOR SHARE OF c
   `;
   return rows.length === 1;
@@ -28,7 +30,7 @@ export class MessageRepository {
     return this.database.$transaction(async (tx) => {
       if (!(await canAccessConversation(tx, conversationId, viewerId))) return null;
       return tx.message.findMany({
-        where: { conversationId },
+        where: { conversationId, removedAt: null },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,

@@ -9,7 +9,7 @@ const connectionFields = {
 } satisfies Prisma.ConnectionSelect;
 
 const memberFields = {
-  id: true, emailVerifiedAt: true, profile: { select: { displayName: true, visibility: true } },
+  id: true, status: true, emailVerifiedAt: true, profile: { select: { displayName: true, visibility: true } },
 } satisfies Prisma.AccountSelect;
 
 export class ConnectionRepository {
@@ -29,8 +29,8 @@ export class ConnectionRepository {
       take: limit,
     });
     return rows.map(({ requester, recipient, conversation, ...connection }) => {
-      const member = ({ id, emailVerifiedAt, profile }: typeof requester) => {
-        const allowed = emailVerifiedAt && profile && (
+      const member = ({ id, status, emailVerifiedAt, profile }: typeof requester) => {
+        const allowed = status === 'ACTIVE' && emailVerifiedAt && profile && (
           id === viewerId || profile.visibility === 'MEMBERS'
           || (profile.visibility === 'CONNECTIONS' && connection.status === 'ACCEPTED')
         );
@@ -38,7 +38,8 @@ export class ConnectionRepository {
       };
       return {
         ...connection, requester: member(requester), recipient: member(recipient),
-        conversation: connection.status === 'ACCEPTED' ? conversation : null,
+        conversation: connection.status === 'ACCEPTED' && requester.status === 'ACTIVE' && recipient.status === 'ACTIVE'
+          ? conversation : null,
       };
     });
   }
@@ -69,7 +70,7 @@ export class ConnectionRepository {
   }
 
   async respond(id: string, recipientId: string, decision: 'ACCEPTED' | 'REJECTED') {
-    const where = { id, recipientId, requester: { emailVerifiedAt: { not: null } } };
+    const where = { id, recipientId, requester: { status: 'ACTIVE' as const, emailVerifiedAt: { not: null } } };
     return this.database.$transaction(async (tx) => {
       const [updated] = await tx.connection.updateManyAndReturn({
         where: { ...where, status: 'PENDING' },

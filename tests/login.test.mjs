@@ -38,7 +38,7 @@ test('verified login issues a protected session and logout revokes it with CSRF 
     async findCredentials(address) {
       if (address === unknown) return null;
       return {
-        id: accountId, email: address, passwordHash,
+        id: accountId, email: address, passwordHash, status: 'ACTIVE',
         emailVerifiedAt: address === pending ? null : emailVerifiedAt,
       };
     },

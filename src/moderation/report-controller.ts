@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { withVerifiedMember } from '../auth/member-handler.js';
 import type { SessionAccess } from '../auth/session-controller.js';
 import { entityId, pageQuery } from '../shared/validation.js';
-import type { ReportAccess } from './report-repository.js';
+import { ReportDecisionError, type ReportAccess } from './report-repository.js';
 
 const reportInput = z.strictObject({
   reason: z.string().trim().min(10).max(3000),
@@ -13,6 +13,11 @@ const reportInput = z.strictObject({
 }).refine(({ targetAccountId, targetProjectId, targetOpportunityId, targetMessageId }) =>
   [targetAccountId, targetProjectId, targetOpportunityId, targetMessageId].filter(Boolean).length === 1,
 );
+const moderationQuery = pageQuery.extend({ status: z.enum(['OPEN', 'DISMISSED', 'RESOLVED']).default('OPEN') });
+const decisionInput = z.strictObject({
+  type: z.enum(['NO_ACTION', 'REMOVE_CONTENT', 'SUSPEND_ACCOUNT']),
+  notes: z.string().trim().min(10).max(3000),
+});
 
 export function createReportHandlers(sessions?: SessionAccess, reports?: ReportAccess) {
   return {
@@ -32,14 +37,30 @@ export function createReportHandlers(sessions?: SessionAccess, reports?: ReportA
         response.status(201).json({ data: result });
       }
     }, true),
-    pending: withVerifiedMember(sessions, async (request, response) => {
-      const query = pageQuery.safeParse(request.query);
+    list: withVerifiedMember(sessions, async (request, response) => {
+      const query = moderationQuery.safeParse(request.query);
       if (!query.success) {
         response.status(400).json({ error: { code: 'INVALID_QUERY', message: 'Check the page and limit.' } });
         return;
       }
       if (!reports) throw new Error('Report storage is unavailable.');
-      response.status(200).json({ data: await reports.pending(query.data) });
+      response.status(200).json({ data: await reports.list(query.data) });
     }, false, true),
+    decide: withVerifiedMember(sessions, async (request, response, moderatorId) => {
+      const id = entityId.safeParse(request.params.id);
+      const input = decisionInput.safeParse(request.body);
+      if (!id.success || !input.success) {
+        response.status(400).json({ error: { code: 'INVALID_MODERATION_ACTION', message: 'Check the report ID, action and notes.' } });
+        return;
+      }
+      if (!reports) throw new Error('Report storage is unavailable.');
+      try {
+        const result = await reports.decide(moderatorId, id.data, input.data.type, input.data.notes);
+        response.status(200).json({ data: result });
+      } catch (error) {
+        if (!(error instanceof ReportDecisionError)) throw error;
+        response.status(error.status).json({ error: { code: error.code, message: error.message } });
+      }
+    }, true, true),
   };
 }
