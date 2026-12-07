@@ -14,6 +14,7 @@ import { createRedis } from './config/redis.js';
 import { ConnectionRepository } from './connections/connection-repository.js';
 import { MessageRepository } from './messages/message-repository.js';
 import { ProfileRepository } from './profiles/profile-repository.js';
+import { ApplicationRepository } from './projects/application-repository.js';
 import { ProjectRepository } from './projects/project-repository.js';
 
 const { port, databaseUrl, redisUrl, smtp, verificationKey, sessionLifetimeSeconds, secureCookie } = readConfig();
@@ -42,6 +43,7 @@ const checkReadiness = database && redis
         database.$queryRaw`SELECT "id" FROM "Conversation" LIMIT 0`,
         database.$queryRaw`SELECT "id" FROM "Message" LIMIT 0`,
         database.$queryRaw`SELECT r."id" FROM "Project" p JOIN "ProjectRole" r ON r."projectId" = p."id" JOIN "ProjectRoleSkill" s ON s."projectRoleId" = r."id" LIMIT 0`,
+        database.$queryRaw`SELECT "id" FROM "ProjectApplication" LIMIT 0`,
         redis.ping(),
       ]);
     }
@@ -73,7 +75,8 @@ const profiles = database ? new ProfileRepository(database) : undefined;
 const connections = database ? new ConnectionRepository(database) : undefined;
 const messages = database ? new MessageRepository(database) : undefined;
 const projects = database ? new ProjectRepository(database) : undefined;
-const app = createApp(checkReadiness, register, verifyEmail, login, profiles, connections, messages, projects);
+const applications = database ? new ApplicationRepository(database) : undefined;
+const app = createApp(checkReadiness, register, verifyEmail, login, profiles, connections, messages, projects, applications);
 const server = app.listen(port, () => {
   console.log(`DIU Connect API listening on port ${port}`);
 });

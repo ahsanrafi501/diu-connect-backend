@@ -4,7 +4,13 @@ import { visibleProfiles } from '../profiles/profile-visibility.js';
 import type { ProjectInput, ProjectPatch, ProjectQuery } from './project-validation.js';
 
 const projectRoles = {
-  roles: { include: { skills: { select: { skill: true, isRequired: true } } }, orderBy: [{ title: 'asc' }, { id: 'asc' }] },
+  roles: {
+    include: {
+      skills: { select: { skill: true, isRequired: true } },
+      _count: { select: { applications: { where: { status: 'ACCEPTED' } } } },
+    },
+    orderBy: [{ title: 'asc' }, { id: 'asc' }],
+  },
 } satisfies Prisma.ProjectInclude;
 
 type ProjectWithRoles = Prisma.ProjectGetPayload<{ include: typeof projectRoles }>;
@@ -82,12 +88,11 @@ export class ProjectRepository {
       select: { accountId: true, displayName: true },
     });
     const names = new Map(profiles.map(({ accountId, displayName }) => [accountId, displayName]));
-    return projects.map(({ roles, ...project }) => {
+    return projects.map((project) => {
       const displayName = names.get(project.ownerId);
       return {
         ...project,
         owner: { id: project.ownerId, profile: displayName === undefined ? null : { displayName } },
-        roles: roles.map((role) => ({ ...role, _count: { applications: 0 } })),
       };
     });
   }

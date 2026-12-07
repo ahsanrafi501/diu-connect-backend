@@ -19,6 +19,7 @@ model Account {
   receivedConnections Connection[] @relation("ConnectionRecipient")
   sentMessages    Message[] @relation("MessageSender")
   projects        Project[]
+  projectApplications ProjectApplication[]
 }
 
 enum Visibility {
@@ -151,6 +152,7 @@ model ProjectRole {
   capacity      Int
   expectedHours Decimal            @db.Decimal(5, 2)
   skills        ProjectRoleSkill[]
+  applications  ProjectApplication[]
 
   @@index([projectId])
 }
@@ -164,4 +166,27 @@ model ProjectRoleSkill {
 
   @@id([projectRoleId, skillId])
   @@index([skillId])
+}
+
+enum ApplicationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
+model ProjectApplication {
+  id            String            @id @default(uuid()) @db.Uuid
+  projectRoleId String            @db.Uuid
+  applicantId   String            @db.Uuid
+  introduction  String            @db.VarChar(3000)
+  status        ApplicationStatus @default(PENDING)
+  appliedAt     DateTime          @default(now()) @db.Timestamptz(3)
+  decidedAt     DateTime?         @db.Timestamptz(3)
+  role          ProjectRole       @relation(fields: [projectRoleId], references: [id], onDelete: Cascade)
+  applicant     Account           @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+
+  @@unique([projectRoleId, applicantId])
+  @@index([applicantId, status])
+  @@index([projectRoleId, status])
 }

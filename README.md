@@ -113,6 +113,13 @@ weekly hours. Owners can list their projects at `GET /api/v1/projects/mine`,
 edit project details with `PATCH /api/v1/projects/:id`, and close projects with
 `POST /api/v1/projects/:id/close`. Writes require the session cookie and CSRF token.
 
+Apply with a JSON `introduction` at `POST /api/v1/project-roles/:id/applications`.
+`GET /api/v1/applications` lists your submissions and applications to your projects.
+Applicants can withdraw pending submissions at `POST /api/v1/applications/:id/withdraw`.
+Project owners can post an `ACCEPTED` or `DECLINED` decision to
+`POST /api/v1/applications/:id/decision`. Accepting a submission requires an open,
+unexpired project and a place remaining in that role.
+
 ## Run the HTTP checks
 
 Run `npm test` to compile the backend and check its HTTP responses. The tests
