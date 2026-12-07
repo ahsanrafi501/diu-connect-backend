@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 export const entityId = z.uuid().toLowerCase();
+export const futureDate = z.iso.datetime({ offset: true }).transform((value) => new Date(value))
+  .refine((value) => value.getTime() > Date.now(), 'Choose a future date.');
 const positiveInteger = z.string().regex(/^[1-9][0-9]*$/).transform(Number);
 export const pageQuery = z.strictObject({
   page: positiveInteger.pipe(z.number().int().max(10_000)).default(1),

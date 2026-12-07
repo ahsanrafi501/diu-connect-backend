@@ -120,6 +120,15 @@ Project owners can post an `ACCEPTED` or `DECLINED` decision to
 `POST /api/v1/applications/:id/decision`. Accepting a submission requires an open,
 unexpired project and a place remaining in that role.
 
+## Browse and save opportunities
+
+Verified members can search open listings with `GET /api/v1/opportunities`.
+Publish at `POST /api/v1/opportunities`. Authors can update or close their own
+open listings. This increment uses verified email as publishing eligibility.
+Bookmark a listing with `PUT /api/v1/opportunities/:id/save` and remove the
+bookmark with `DELETE` on the same path. `GET /api/v1/opportunities/saved`
+lists your saved listings that are still open and within their deadline.
+
 ## Run the HTTP checks
 
 Run `npm test` to compile the backend and check its HTTP responses. The tests

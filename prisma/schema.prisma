@@ -20,6 +20,8 @@ model Account {
   sentMessages    Message[] @relation("MessageSender")
   projects        Project[]
   projectApplications ProjectApplication[]
+  opportunities       Opportunity[]
+  savedOpportunities  SavedOpportunity[]
 }
 
 enum Visibility {
@@ -50,6 +52,7 @@ model Skill {
   name     String         @unique @db.VarChar(80)
   profiles ProfileSkill[]
   projectRoles ProjectRoleSkill[]
+  opportunities OpportunitySkill[]
 }
 
 model ProfileSkill {
@@ -189,4 +192,51 @@ model ProjectApplication {
   @@unique([projectRoleId, applicantId])
   @@index([applicantId, status])
   @@index([projectRoleId, status])
+}
+
+enum OpportunityStatus {
+  OPEN
+  CLOSED
+}
+
+model Opportunity {
+  id             String             @id @default(uuid()) @db.Uuid
+  authorId       String             @db.Uuid
+  author         Account            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title          String             @db.VarChar(160)
+  description    String             @db.VarChar(10000)
+  type           String             @db.VarChar(50)
+  eligibility    String             @db.VarChar(3000)
+  deadline       DateTime?          @db.Timestamptz(3)
+  applicationUrl String?            @db.VarChar(2048)
+  status         OpportunityStatus  @default(OPEN)
+  locationMode   String             @db.VarChar(50)
+  createdAt      DateTime           @default(now()) @db.Timestamptz(3)
+  skills         OpportunitySkill[]
+  savedBy        SavedOpportunity[]
+
+  @@index([status, createdAt])
+  @@index([authorId, createdAt])
+}
+
+model OpportunitySkill {
+  opportunityId String      @db.Uuid
+  skillId       String      @db.Uuid
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  skill         Skill       @relation(fields: [skillId], references: [id])
+
+  @@id([opportunityId, skillId])
+  @@index([skillId])
+}
+
+model SavedOpportunity {
+  accountId     String      @db.Uuid
+  opportunityId String      @db.Uuid
+  savedAt       DateTime    @default(now()) @db.Timestamptz(3)
+  account       Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@id([accountId, opportunityId])
+  @@index([accountId, savedAt])
+  @@index([opportunityId])
 }

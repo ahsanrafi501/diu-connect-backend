@@ -1,8 +1,5 @@
 import { z } from 'zod';
-import { entityId, pageQuery } from '../shared/validation.js';
-
-const futureDate = z.iso.datetime({ offset: true }).transform((value) => new Date(value))
-  .refine((value) => value.getTime() > Date.now(), 'Choose a future expiry date.');
+import { entityId, futureDate, pageQuery } from '../shared/validation.js';
 
 const projectFields = z.strictObject({
   title: z.string().trim().min(3).max(160),

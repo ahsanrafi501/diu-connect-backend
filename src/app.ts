@@ -10,6 +10,8 @@ import type { ConnectionAccess } from './connections/connection-repository.js';
 import { createMessageHandlers } from './messages/message-controller.js';
 import type { MessageAccess } from './messages/message-repository.js';
 import { handleError, notFound } from './middleware/errors.js';
+import { createOpportunityHandlers } from './opportunities/opportunity-controller.js';
+import type { OpportunityAccess } from './opportunities/opportunity-repository.js';
 import { createProfileHandlers } from './profiles/profile-controller.js';
 import type { ProfileAccess } from './profiles/profile-repository.js';
 import { createApplicationHandlers } from './projects/application-controller.js';
@@ -27,6 +29,7 @@ export function createApp(
   messages?: MessageAccess,
   projects?: ProjectAccess,
   applications?: ApplicationAccess,
+  opportunities?: OpportunityAccess,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -82,6 +85,15 @@ export function createApp(
   app.get('/api/v1/applications', application.list);
   app.post('/api/v1/applications/:id/withdraw', application.withdraw);
   app.post('/api/v1/applications/:id/decision', application.decide);
+  const opportunity = createOpportunityHandlers(login?.sessions, opportunities);
+  app.get('/api/v1/opportunities/saved', opportunity.saved);
+  app.get('/api/v1/opportunities', opportunity.list);
+  app.get('/api/v1/opportunities/:id', opportunity.detail);
+  app.post('/api/v1/opportunities', opportunity.create);
+  app.patch('/api/v1/opportunities/:id', opportunity.update);
+  app.post('/api/v1/opportunities/:id/close', opportunity.close);
+  app.put('/api/v1/opportunities/:id/save', opportunity.save);
+  app.delete('/api/v1/opportunities/:id/save', opportunity.unsave);
 
   app.use(notFound);
   app.use(handleError);
