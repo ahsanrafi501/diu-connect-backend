@@ -9,6 +9,7 @@ import type { Register } from './auth/registration-service.js';
 import { createSessionHandlers, type SessionAccess } from './auth/session-controller.js';
 import { createConnectionHandlers } from './connections/connection-controller.js';
 import type { ConnectionAccess } from './connections/connection-repository.js';
+import { createMcpRouter, type McpAccess } from './mcp/mcp-controller.js';
 import { createMessageHandlers } from './messages/message-controller.js';
 import type { MessageAccess } from './messages/message-repository.js';
 import { createReportHandlers } from './moderation/report-controller.js';
@@ -36,6 +37,7 @@ export function createApp(
   opportunities?: OpportunityAccess,
   affiliations?: AffiliationAccess,
   reports?: ReportAccess,
+  mcp?: McpAccess,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -109,6 +111,7 @@ export function createApp(
   app.post('/api/v1/reports', report.submit);
   app.get('/api/v1/moderation/reports', report.list);
   app.post('/api/v1/moderation/reports/:id/decision', report.decide);
+  if (mcp) app.use(createMcpRouter(login?.sessions, mcp));
 
   app.use(notFound);
   app.use(handleError);

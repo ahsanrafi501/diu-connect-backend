@@ -17,6 +17,14 @@ const countLoginAttempt = `
   return count
 `;
 
+export function digestSessionToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function sessionKey(digest: string): string {
+  return `diu-connect:session:${digest}`;
+}
+
 export class SessionStore {
   constructor(
     private readonly redis: ReturnType<typeof createRedis>,
@@ -36,7 +44,7 @@ export class SessionStore {
     const token = randomBytes(32).toString('base64url');
     const csrfToken = randomBytes(32).toString('base64url');
     const saved = await this.redis.set(
-      this.key(token),
+      sessionKey(digestSessionToken(token)),
       JSON.stringify({ accountId, csrfToken }),
       { condition: 'NX', expiration: { type: 'EX', value: this.lifetimeSeconds } },
     );
@@ -45,7 +53,11 @@ export class SessionStore {
   }
 
   async find(token: string): Promise<z.infer<typeof storedSession> | null> {
-    const raw = await this.redis.get(this.key(token));
+    return this.findByDigest(digestSessionToken(token));
+  }
+
+  async findByDigest(digest: string): Promise<z.infer<typeof storedSession> | null> {
+    const raw = await this.redis.get(sessionKey(digest));
     if (raw === null) return null;
     try {
       return storedSession.safeParse(JSON.parse(raw)).data ?? null;
@@ -55,11 +67,6 @@ export class SessionStore {
   }
 
   async revoke(token: string): Promise<void> {
-    await this.redis.del(this.key(token));
-  }
-
-  private key(token: string): string {
-    const digest = createHash('sha256').update(token).digest('hex');
-    return `diu-connect:session:${digest}`;
+    await this.redis.del(sessionKey(digestSessionToken(token)));
   }
 }

@@ -5,7 +5,7 @@ import { matchesCsrfToken } from './session-service.js';
 
 export function withVerifiedMember(
   sessions: SessionAccess | undefined,
-  handle: (request: Request, response: Response, accountId: string) => Promise<void>,
+  handle: (request: Request, response: Response, accountId: string, sessionToken: string) => Promise<void>,
   requireCsrf = false,
   requireModerator = false,
 ): RequestHandler {
@@ -14,7 +14,7 @@ export function withVerifiedMember(
     const token = readSessionCookie(request.get('Cookie'));
     try {
       const session = token && await sessions?.current(token);
-      if (!session) {
+      if (!token || !session) {
         response.status(401).json({ error: { code: 'UNAUTHENTICATED', message: 'Sign in is required.' } });
         return;
       }
@@ -26,7 +26,7 @@ export function withVerifiedMember(
         response.status(403).json({ error: { code: 'MODERATOR_REQUIRED', message: 'Moderator access is required.' } });
         return;
       }
-      await handle(request, response, session.account.id);
+      await handle(request, response, session.account.id, token);
     } catch {
       console.error('Member request could not complete');
       response.status(503).json({ error: { code: 'MEMBER_UNAVAILABLE', message: 'This member feature is temporarily unavailable.' } });

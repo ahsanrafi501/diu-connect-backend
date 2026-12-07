@@ -159,6 +159,20 @@ decide a report they filed or a report targeting them or their content.
 The outcome and audit entry are saved together. Use `status=DISMISSED`
 or `status=RESOLVED` on the queue endpoint to view past decisions.
 
+## Use an MCP client
+
+While signed in as a verified member, send `POST /api/v1/auth/mcp-token`
+with your session cookie and `X-CSRF-Token`. Supply the returned `accessToken`
+as `Authorization: Bearer <accessToken>` in a server-side MCP client configured
+for Streamable HTTP at `/mcp`. Use HTTPS outside local development.
+The token expires after 15 minutes and loses access sooner when its originating
+session ends or the member is suspended.
+
+`get_my_profile` reads the signed-in member’s profile. `search_network` takes a
+`kind` of `members`, `projects` or `opportunities` and supports `query`, `page`
+and `limit`. It applies the website’s search visibility rules. This release
+supports manual bearer-token configuration and has no ChatGPT OAuth setup.
+
 ## Run the HTTP checks
 
 Run `npm test` to compile the backend and check its HTTP responses. The tests
