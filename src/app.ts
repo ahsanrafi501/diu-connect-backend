@@ -12,6 +12,8 @@ import type { MessageAccess } from './messages/message-repository.js';
 import { handleError, notFound } from './middleware/errors.js';
 import { createProfileHandlers } from './profiles/profile-controller.js';
 import type { ProfileAccess } from './profiles/profile-repository.js';
+import { createProjectHandlers } from './projects/project-controller.js';
+import type { ProjectAccess } from './projects/project-repository.js';
 
 export function createApp(
   checkReadiness?: () => Promise<void>,
@@ -21,6 +23,7 @@ export function createApp(
   profiles?: ProfileAccess,
   connections?: ConnectionAccess,
   messages?: MessageAccess,
+  projects?: ProjectAccess,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -64,6 +67,13 @@ export function createApp(
   const message = createMessageHandlers(login?.sessions, messages);
   app.get('/api/v1/conversations/:id/messages', message.list);
   app.post('/api/v1/conversations/:id/messages', message.send);
+  const project = createProjectHandlers(login?.sessions, projects);
+  app.get('/api/v1/projects/mine', project.mine);
+  app.get('/api/v1/projects', project.list);
+  app.get('/api/v1/projects/:id', project.detail);
+  app.post('/api/v1/projects', project.create);
+  app.patch('/api/v1/projects/:id', project.update);
+  app.post('/api/v1/projects/:id/close', project.close);
 
   app.use(notFound);
   app.use(handleError);

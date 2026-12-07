@@ -104,6 +104,15 @@ and in the accepted connection list. Read messages with
 `POST` on the same path with a JSON `body` and `X-CSRF-Token`. Only the two
 members of an accepted connection can read or send messages.
 
+## Manage collaboration projects
+
+Verified members can browse open, unexpired projects at `GET /api/v1/projects`
+and view a project at `GET /api/v1/projects/:id`. Publish with
+`POST /api/v1/projects`, including at least one role with a capacity and expected
+weekly hours. Owners can list their projects at `GET /api/v1/projects/mine`,
+edit project details with `PATCH /api/v1/projects/:id`, and close projects with
+`POST /api/v1/projects/:id/close`. Writes require the session cookie and CSRF token.
+
 ## Run the HTTP checks
 
 Run `npm test` to compile the backend and check its HTTP responses. The tests
