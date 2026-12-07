@@ -1,37 +1,51 @@
 name: Backend checks
-
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
-
 permissions:
   contents: read
-
 jobs:
-  test:
+  backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: diu
+          POSTGRES_PASSWORD: ci-test-password
+          POSTGRES_DB: diu_connect_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U diu -d diu_connect_test"
+          --health-interval 5s --health-timeout 3s --health-retries 20
       redis:
         image: redis:7.4-alpine
-        ports:
-          - 6379/tcp
+        ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 5
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://diu:ci-test-password@localhost:5432/diu_connect_test
+      REDIS_URL: redis://localhost:6379
+      APP_ORIGIN: http://localhost:3000
+      MCP_PUBLIC_URL: http://localhost:4000
+      DIU_INTEGRATION_TEST: '1'
+      REDISMS_DISABLE_POSTINSTALL: '1'
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run db:generate
+      - run: npm run db:migrate
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run format:check
       - run: npm test
-        env:
-          REDIS_TEST_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
+      - run: npm audit --audit-level=high

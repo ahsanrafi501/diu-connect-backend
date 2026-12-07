@@ -1,261 +1,21 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
 }
 
-model Account {
-  id              String    @id @default(uuid()) @db.Uuid
-  email           String    @unique @db.VarChar(254)
-  passwordHash    String
-  emailVerifiedAt DateTime? @db.Timestamptz(3)
-  status          AccountStatus @default(ACTIVE)
-  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
-  profile         Profile?
-  sentConnections Connection[] @relation("ConnectionRequester")
-  receivedConnections Connection[] @relation("ConnectionRecipient")
-  sentMessages    Message[] @relation("MessageSender")
-  projects        Project[]
-  projectApplications ProjectApplication[]
-  opportunities       Opportunity[]
-  savedOpportunities  SavedOpportunity[]
-  affiliations         Affiliation[]
-  reviewedVerifications VerificationRequest[] @relation("VerificationReviewer")
-  submittedReports Report[] @relation("ReportAuthor")
-  receivedReports  Report[] @relation("ReportedAccount")
-  moderationActions ModerationAction[]
-}
-
 enum AccountStatus {
   ACTIVE
   SUSPENDED
+  DELETED
 }
 
 enum Visibility {
   MEMBERS
   CONNECTIONS
   PRIVATE
-}
-
-model Profile {
-  accountId         String     @id @db.Uuid
-  account           Account    @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  displayName       String     @db.VarChar(100)
-  headline          String?    @db.VarChar(160)
-  bio               String?    @db.VarChar(3000)
-  availabilityHours Decimal?   @db.Decimal(5, 2)
-  portfolioUrl      String?    @db.VarChar(2048)
-  visibility        Visibility @default(MEMBERS)
-  version           Int        @default(1)
-  updatedAt         DateTime   @updatedAt @db.Timestamptz(3)
-  skills            ProfileSkill[]
-  interests         ProfileInterest[]
-
-  @@index([visibility, displayName])
-}
-
-model Skill {
-  id       String         @id @default(uuid()) @db.Uuid
-  name     String         @unique @db.VarChar(80)
-  profiles ProfileSkill[]
-  projectRoles ProjectRoleSkill[]
-  opportunities OpportunitySkill[]
-}
-
-model ProfileSkill {
-  accountId String  @db.Uuid
-  skillId   String  @db.Uuid
-  profile   Profile @relation(fields: [accountId], references: [accountId], onDelete: Cascade)
-  skill     Skill   @relation(fields: [skillId], references: [id])
-
-  @@id([accountId, skillId])
-  @@index([skillId])
-}
-
-model Interest {
-  id       String            @id @default(uuid()) @db.Uuid
-  name     String            @unique @db.VarChar(80)
-  profiles ProfileInterest[]
-}
-
-model ProfileInterest {
-  accountId  String   @db.Uuid
-  interestId String   @db.Uuid
-  profile    Profile  @relation(fields: [accountId], references: [accountId], onDelete: Cascade)
-  interest   Interest @relation(fields: [interestId], references: [id])
-
-  @@id([accountId, interestId])
-  @@index([interestId])
-}
-
-enum ConnectionStatus {
-  PENDING
-  ACCEPTED
-  REJECTED
-  REMOVED
-}
-
-model Connection {
-  id          String           @id @default(uuid()) @db.Uuid
-  requesterId String           @db.Uuid
-  recipientId String           @db.Uuid
-  pairKey     String           @unique @db.VarChar(73)
-  status      ConnectionStatus @default(PENDING)
-  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
-  respondedAt DateTime?        @db.Timestamptz(3)
-  requester   Account          @relation("ConnectionRequester", fields: [requesterId], references: [id], onDelete: Cascade)
-  recipient   Account          @relation("ConnectionRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
-  conversation Conversation?
-
-  @@index([requesterId, status])
-  @@index([recipientId, status])
-}
-
-model Conversation {
-  id           String     @id @default(uuid()) @db.Uuid
-  connectionId String     @unique @db.Uuid
-  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
-  connection   Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-  messages     Message[]
-}
-
-model Message {
-  id             String       @id @default(uuid()) @db.Uuid
-  conversationId String       @db.Uuid
-  senderId       String       @db.Uuid
-  body           String       @db.VarChar(5000)
-  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
-  removedAt      DateTime?    @db.Timestamptz(3)
-  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  sender         Account      @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
-  reports        Report[]
-
-  @@index([conversationId, createdAt(sort: Desc), id])
-  @@index([senderId])
-}
-
-enum ProjectStatus {
-  OPEN
-  CLOSED
-  REMOVED
-}
-
-model Project {
-  id               String        @id @default(uuid()) @db.Uuid
-  ownerId          String        @db.Uuid
-  owner            Account       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  title            String        @db.VarChar(160)
-  description      String        @db.VarChar(10000)
-  stage            String        @db.VarChar(50)
-  compensationKind String        @db.VarChar(50)
-  status           ProjectStatus @default(OPEN)
-  createdAt        DateTime      @default(now()) @db.Timestamptz(3)
-  expiresAt        DateTime?     @db.Timestamptz(3)
-  roles            ProjectRole[]
-  reports          Report[]
-
-  @@index([status, createdAt])
-  @@index([ownerId, createdAt])
-}
-
-model ProjectRole {
-  id            String             @id @default(uuid()) @db.Uuid
-  projectId     String             @db.Uuid
-  project       Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  title         String             @db.VarChar(120)
-  capacity      Int
-  expectedHours Decimal            @db.Decimal(5, 2)
-  skills        ProjectRoleSkill[]
-  applications  ProjectApplication[]
-
-  @@index([projectId])
-}
-
-model ProjectRoleSkill {
-  projectRoleId String      @db.Uuid
-  skillId       String      @db.Uuid
-  isRequired    Boolean     @default(true)
-  role          ProjectRole @relation(fields: [projectRoleId], references: [id], onDelete: Cascade)
-  skill         Skill       @relation(fields: [skillId], references: [id])
-
-  @@id([projectRoleId, skillId])
-  @@index([skillId])
-}
-
-enum ApplicationStatus {
-  PENDING
-  ACCEPTED
-  DECLINED
-  WITHDRAWN
-}
-
-model ProjectApplication {
-  id            String            @id @default(uuid()) @db.Uuid
-  projectRoleId String            @db.Uuid
-  applicantId   String            @db.Uuid
-  introduction  String            @db.VarChar(3000)
-  status        ApplicationStatus @default(PENDING)
-  appliedAt     DateTime          @default(now()) @db.Timestamptz(3)
-  decidedAt     DateTime?         @db.Timestamptz(3)
-  role          ProjectRole       @relation(fields: [projectRoleId], references: [id], onDelete: Cascade)
-  applicant     Account           @relation(fields: [applicantId], references: [id], onDelete: Cascade)
-
-  @@unique([projectRoleId, applicantId])
-  @@index([applicantId, status])
-  @@index([projectRoleId, status])
-}
-
-enum OpportunityStatus {
-  OPEN
-  CLOSED
-  REMOVED
-}
-
-model Opportunity {
-  id             String             @id @default(uuid()) @db.Uuid
-  authorId       String             @db.Uuid
-  author         Account            @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  title          String             @db.VarChar(160)
-  description    String             @db.VarChar(10000)
-  type           String             @db.VarChar(50)
-  eligibility    String             @db.VarChar(3000)
-  deadline       DateTime?          @db.Timestamptz(3)
-  applicationUrl String?            @db.VarChar(2048)
-  status         OpportunityStatus  @default(OPEN)
-  locationMode   String             @db.VarChar(50)
-  createdAt      DateTime           @default(now()) @db.Timestamptz(3)
-  skills         OpportunitySkill[]
-  savedBy        SavedOpportunity[]
-  reports        Report[]
-
-  @@index([status, createdAt])
-  @@index([authorId, createdAt])
-}
-
-model OpportunitySkill {
-  opportunityId String      @db.Uuid
-  skillId       String      @db.Uuid
-  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
-  skill         Skill       @relation(fields: [skillId], references: [id])
-
-  @@id([opportunityId, skillId])
-  @@index([skillId])
-}
-
-model SavedOpportunity {
-  accountId     String      @db.Uuid
-  opportunityId String      @db.Uuid
-  savedAt       DateTime    @default(now()) @db.Timestamptz(3)
-  account       Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
-
-  @@id([accountId, opportunityId])
-  @@index([accountId, savedAt])
-  @@index([opportunityId])
 }
 
 enum AffiliationKind {
@@ -269,6 +29,92 @@ enum VerificationStatus {
   APPROVED
   REJECTED
   REVOKED
+}
+
+enum RoleCode {
+  MODERATOR
+  ADMIN
+}
+
+enum ProjectStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  ARCHIVED
+}
+
+enum ApplicationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
+enum OpportunityStatus {
+  OPEN
+  CLOSED
+  REMOVED
+}
+
+enum ConnectionStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  REMOVED
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum ModerationActionType {
+  NO_ACTION
+  REMOVE_CONTENT
+  SUSPEND_ACCOUNT
+}
+
+model Account {
+  id                    String                @id @default(uuid()) @db.Uuid
+  email                 String                @unique @db.VarChar(254)
+  passwordHash          String
+  emailVerifiedAt       DateTime?             @db.Timestamptz
+  status                AccountStatus         @default(ACTIVE)
+  createdAt             DateTime              @default(now()) @db.Timestamptz
+  updatedAt             DateTime              @updatedAt @db.Timestamptz
+  profile               Profile?
+  affiliations          Affiliation[]
+  accessRoles           AccountRole[]
+  projects              Project[]
+  applications          ProjectApplication[]
+  opportunities         Opportunity[]
+  savedOpportunities    SavedOpportunity[]
+  requestedConnections  Connection[]          @relation("Requester")
+  receivedConnections   Connection[]          @relation("Recipient")
+  messages              Message[]
+  reports               Report[]              @relation("Reporter")
+  targetedReports       Report[]              @relation("TargetAccount")
+  moderationActions     ModerationAction[]
+  reviewedVerifications VerificationRequest[] @relation("Reviewer")
+  mcpLinks              McpAccountLink[]
+}
+
+model Profile {
+  accountId         String            @id @db.Uuid
+  account           Account           @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  displayName       String            @db.VarChar(100)
+  headline          String?           @db.VarChar(160)
+  bio               String?           @db.VarChar(3000)
+  availabilityHours Decimal?          @db.Decimal(5, 2)
+  portfolioUrl      String?           @db.VarChar(2048)
+  visibility        Visibility        @default(MEMBERS)
+  version           Int               @default(1)
+  updatedAt         DateTime          @updatedAt @db.Timestamptz
+  skills            ProfileSkill[]
+  interests         ProfileInterest[]
+
+  @@index([visibility, displayName])
 }
 
 model Department {
@@ -286,12 +132,11 @@ model Affiliation {
   institutionalIdentifier String?               @db.VarChar(100)
   startYear               Int
   endYear                 Int?
-  account                 Account               @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  account                 Account               @relation(fields: [accountId], references: [id])
   department              Department            @relation(fields: [departmentId], references: [id])
   verificationRequests    VerificationRequest[]
 
   @@index([accountId])
-  @@index([departmentId])
 }
 
 model VerificationRequest {
@@ -301,58 +146,228 @@ model VerificationRequest {
   status        VerificationStatus @default(PENDING)
   evidenceRef   String?            @db.VarChar(2048)
   reviewReason  String?            @db.VarChar(2000)
-  submittedAt   DateTime           @default(now()) @db.Timestamptz(3)
-  reviewedAt    DateTime?          @db.Timestamptz(3)
-  revokedAt     DateTime?          @db.Timestamptz(3)
-  affiliation   Affiliation        @relation(fields: [affiliationId], references: [id], onDelete: Cascade)
-  reviewer      Account?           @relation("VerificationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  submittedAt   DateTime           @default(now()) @db.Timestamptz
+  reviewedAt    DateTime?          @db.Timestamptz
+  revokedAt     DateTime?          @db.Timestamptz
+  affiliation   Affiliation        @relation(fields: [affiliationId], references: [id])
+  reviewer      Account?           @relation("Reviewer", fields: [reviewerId], references: [id])
 
   @@index([status, submittedAt])
-  @@index([affiliationId])
-  @@index([reviewerId])
 }
 
-enum ReportStatus {
-  OPEN
-  RESOLVED
-  DISMISSED
+model AccessRole {
+  id       String        @id @default(uuid()) @db.Uuid
+  code     RoleCode      @unique
+  accounts AccountRole[]
+}
+
+model AccountRole {
+  accountId    String     @db.Uuid
+  accessRoleId String     @db.Uuid
+  account      Account    @relation(fields: [accountId], references: [id])
+  role         AccessRole @relation(fields: [accessRoleId], references: [id])
+
+  @@id([accountId, accessRoleId])
+}
+
+model Skill {
+  id            String             @id @default(uuid()) @db.Uuid
+  name          String             @unique @db.VarChar(80)
+  profiles      ProfileSkill[]
+  projectRoles  ProjectRoleSkill[]
+  opportunities OpportunitySkill[]
+}
+
+model ProfileSkill {
+  accountId String  @db.Uuid
+  skillId   String  @db.Uuid
+  profile   Profile @relation(fields: [accountId], references: [accountId], onDelete: Cascade)
+  skill     Skill   @relation(fields: [skillId], references: [id])
+
+  @@id([accountId, skillId])
+}
+
+model Interest {
+  id       String            @id @default(uuid()) @db.Uuid
+  name     String            @unique @db.VarChar(80)
+  profiles ProfileInterest[]
+}
+
+model ProfileInterest {
+  accountId  String   @db.Uuid
+  interestId String   @db.Uuid
+  profile    Profile  @relation(fields: [accountId], references: [accountId], onDelete: Cascade)
+  interest   Interest @relation(fields: [interestId], references: [id])
+
+  @@id([accountId, interestId])
+}
+
+model Project {
+  id               String        @id @default(uuid()) @db.Uuid
+  ownerId          String        @db.Uuid
+  title            String        @db.VarChar(160)
+  description      String        @db.VarChar(10000)
+  stage            String        @db.VarChar(50)
+  status           ProjectStatus @default(OPEN)
+  compensationKind String        @db.VarChar(50)
+  createdAt        DateTime      @default(now()) @db.Timestamptz
+  expiresAt        DateTime?     @db.Timestamptz
+  owner            Account       @relation(fields: [ownerId], references: [id])
+  roles            ProjectRole[]
+  reports          Report[]
+
+  @@index([status, createdAt])
+}
+
+model ProjectRole {
+  id            String               @id @default(uuid()) @db.Uuid
+  projectId     String               @db.Uuid
+  title         String               @db.VarChar(120)
+  capacity      Int
+  expectedHours Decimal              @db.Decimal(5, 2)
+  project       Project              @relation(fields: [projectId], references: [id])
+  skills        ProjectRoleSkill[]
+  applications  ProjectApplication[]
+}
+
+model ProjectRoleSkill {
+  projectRoleId String      @db.Uuid
+  skillId       String      @db.Uuid
+  isRequired    Boolean     @default(true)
+  role          ProjectRole @relation(fields: [projectRoleId], references: [id])
+  skill         Skill       @relation(fields: [skillId], references: [id])
+
+  @@id([projectRoleId, skillId])
+}
+
+model ProjectApplication {
+  id            String            @id @default(uuid()) @db.Uuid
+  projectRoleId String            @db.Uuid
+  applicantId   String            @db.Uuid
+  introduction  String            @db.VarChar(3000)
+  status        ApplicationStatus @default(PENDING)
+  appliedAt     DateTime          @default(now()) @db.Timestamptz
+  decidedAt     DateTime?         @db.Timestamptz
+  role          ProjectRole       @relation(fields: [projectRoleId], references: [id])
+  applicant     Account           @relation(fields: [applicantId], references: [id])
+
+  @@unique([projectRoleId, applicantId])
+  @@index([applicantId, status])
+}
+
+model Opportunity {
+  id             String             @id @default(uuid()) @db.Uuid
+  authorId       String             @db.Uuid
+  title          String             @db.VarChar(160)
+  description    String             @db.VarChar(10000)
+  type           String             @db.VarChar(50)
+  eligibility    String             @db.VarChar(3000)
+  deadline       DateTime?          @db.Timestamptz
+  applicationUrl String?            @db.VarChar(2048)
+  status         OpportunityStatus  @default(OPEN)
+  locationMode   String             @db.VarChar(50)
+  createdAt      DateTime           @default(now()) @db.Timestamptz
+  author         Account            @relation(fields: [authorId], references: [id])
+  skills         OpportunitySkill[]
+  savedBy        SavedOpportunity[]
+  reports        Report[]
+
+  @@index([status, createdAt])
+}
+
+model OpportunitySkill {
+  opportunityId String      @db.Uuid
+  skillId       String      @db.Uuid
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id])
+  skill         Skill       @relation(fields: [skillId], references: [id])
+
+  @@id([opportunityId, skillId])
+}
+
+model SavedOpportunity {
+  accountId     String      @db.Uuid
+  opportunityId String      @db.Uuid
+  savedAt       DateTime    @default(now()) @db.Timestamptz
+  account       Account     @relation(fields: [accountId], references: [id])
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id])
+
+  @@id([accountId, opportunityId])
+}
+
+model Connection {
+  id           String           @id @default(uuid()) @db.Uuid
+  requesterId  String           @db.Uuid
+  recipientId  String           @db.Uuid
+  pairKey      String           @unique @db.VarChar(73)
+  status       ConnectionStatus @default(PENDING)
+  createdAt    DateTime         @default(now()) @db.Timestamptz
+  respondedAt  DateTime?        @db.Timestamptz
+  requester    Account          @relation("Requester", fields: [requesterId], references: [id])
+  recipient    Account          @relation("Recipient", fields: [recipientId], references: [id])
+  conversation Conversation?
+
+  @@index([requesterId, status])
+  @@index([recipientId, status])
+}
+
+model Conversation {
+  id           String     @id @default(uuid()) @db.Uuid
+  connectionId String     @unique @db.Uuid
+  createdAt    DateTime   @default(now()) @db.Timestamptz
+  connection   Connection @relation(fields: [connectionId], references: [id])
+  messages     Message[]
+}
+
+model Message {
+  id             String       @id @default(uuid()) @db.Uuid
+  conversationId String       @db.Uuid
+  senderId       String       @db.Uuid
+  body           String       @db.VarChar(5000)
+  removedAt      DateTime?    @db.Timestamptz
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  sender         Account      @relation(fields: [senderId], references: [id])
+  reports        Report[]
+
+  @@index([conversationId, createdAt])
 }
 
 model Report {
-  id                  String       @id @default(uuid()) @db.Uuid
-  reporterId          String       @db.Uuid
-  targetAccountId     String?      @db.Uuid
-  targetProjectId     String?      @db.Uuid
-  targetOpportunityId String?      @db.Uuid
-  targetMessageId     String?      @db.Uuid
-  reason              String       @db.VarChar(3000)
-  status              ReportStatus @default(OPEN)
-  createdAt           DateTime     @default(now()) @db.Timestamptz(3)
-  reporter            Account      @relation("ReportAuthor", fields: [reporterId], references: [id], onDelete: Restrict)
-  targetAccount       Account?     @relation("ReportedAccount", fields: [targetAccountId], references: [id], onDelete: Restrict)
-  targetProject       Project?     @relation(fields: [targetProjectId], references: [id], onDelete: Restrict)
-  targetOpportunity   Opportunity? @relation(fields: [targetOpportunityId], references: [id], onDelete: Restrict)
-  targetMessage       Message?     @relation(fields: [targetMessageId], references: [id], onDelete: Restrict)
+  id                  String             @id @default(uuid()) @db.Uuid
+  reporterId          String             @db.Uuid
+  targetAccountId     String?            @db.Uuid
+  targetProjectId     String?            @db.Uuid
+  targetOpportunityId String?            @db.Uuid
+  targetMessageId     String?            @db.Uuid
+  reason              String             @db.VarChar(3000)
+  status              ReportStatus       @default(OPEN)
+  createdAt           DateTime           @default(now()) @db.Timestamptz
+  reporter            Account            @relation("Reporter", fields: [reporterId], references: [id])
+  targetAccount       Account?           @relation("TargetAccount", fields: [targetAccountId], references: [id])
+  targetProject       Project?           @relation(fields: [targetProjectId], references: [id])
+  targetOpportunity   Opportunity?       @relation(fields: [targetOpportunityId], references: [id])
+  targetMessage       Message?           @relation(fields: [targetMessageId], references: [id])
   actions             ModerationAction[]
 
   @@index([status, createdAt])
 }
 
-enum ModerationActionType {
-  NO_ACTION
-  REMOVE_CONTENT
-  SUSPEND_ACCOUNT
-}
-
 model ModerationAction {
   id          String               @id @default(uuid()) @db.Uuid
-  reportId    String               @unique @db.Uuid
+  reportId    String               @db.Uuid
   moderatorId String               @db.Uuid
   type        ModerationActionType
   notes       String               @db.VarChar(3000)
-  createdAt   DateTime             @default(now()) @db.Timestamptz(3)
-  report      Report               @relation(fields: [reportId], references: [id], onDelete: Restrict)
-  moderator   Account              @relation(fields: [moderatorId], references: [id], onDelete: Restrict)
+  createdAt   DateTime             @default(now()) @db.Timestamptz
+  report      Report               @relation(fields: [reportId], references: [id])
+  moderator   Account              @relation(fields: [moderatorId], references: [id])
+}
 
-  @@index([moderatorId])
+model McpAccountLink {
+  id               String    @id @default(uuid()) @db.Uuid
+  accountId        String    @db.Uuid
+  externalGrantRef String    @unique @db.VarChar(255)
+  linkedAt         DateTime  @default(now()) @db.Timestamptz
+  revokedAt        DateTime? @db.Timestamptz
+  account          Account   @relation(fields: [accountId], references: [id])
 }
